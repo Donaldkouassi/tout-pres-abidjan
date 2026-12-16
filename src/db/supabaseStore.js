@@ -578,5 +578,13 @@ export function createSupabaseStore({ url, secretKey }) {
         body: { ...patch, updated_at: new Date().toISOString() },
       });
     },
+
+    async purgeDemoListings() {
+      const deleted = await request(`/listings?details_json->>isDemo=eq.true`, {
+        method: 'DELETE',
+        prefer: 'return=representation',
+      });
+      return Array.isArray(deleted) ? deleted.length : 0;
+    },
   };
 }

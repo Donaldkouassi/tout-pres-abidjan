@@ -12,11 +12,11 @@ export async function renderAdminView(root, state) {
           <form id="admin-login-form" style="display:flex; flex-direction:column; gap:12px;">
             <div class="field">
               <label for="adm-email">Email admin</label>
-              <input id="adm-email" class="input" type="email" value="admin@toutpres.ci" required />
+              <input id="adm-email" class="input" type="email" placeholder="admin@toutpres.ci" autocomplete="username" required />
             </div>
             <div class="field">
               <label for="adm-pass">Mot de passe</label>
-              <input id="adm-pass" class="input" type="password" value="AdminAbidjan2026!" required />
+              <input id="adm-pass" class="input" type="password" placeholder="••••••••" autocomplete="current-password" required />
             </div>
             <button type="submit" class="btn btn-primary btn-block">Accéder au cockpit SaaS</button>
           </form>
@@ -57,7 +57,10 @@ export async function renderAdminView(root, state) {
             <h1>Cockpit SaaS — Tout Près Abidjan</h1>
             <p>Suivi des abonnements Mobile Money, du MRR en F CFA et des relances WhatsApp commerçants.</p>
           </div>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-admin">Actualiser</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-danger btn-sm" id="btn-purge-demo">Supprimer les fiches démo</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-admin">Actualiser</button>
+          </div>
         </div>
 
         <div class="kpi-grid">
@@ -277,6 +280,19 @@ export async function renderAdminView(root, state) {
     `;
 
     root.querySelector('#btn-refresh-admin')?.addEventListener('click', () => renderAdminView(root, state));
+
+    root.querySelector('#btn-purge-demo')?.addEventListener('click', async () => {
+      if (!window.confirm('Supprimer définitivement toutes les offres d’exemple (badgées "Exemple") ? Vos vrais commerçants et offres réelles ne seront pas touchés.')) {
+        return;
+      }
+      try {
+        const res = await api('/api/admin/demo-listings', { method: 'DELETE' });
+        showToast(`${res.deleted} fiche(s) d’exemple supprimée(s) !`, 'success');
+        renderAdminView(root, state);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
 
     root.querySelectorAll('[data-verify-pay]').forEach((btn) => {
       btn.addEventListener('click', async () => {

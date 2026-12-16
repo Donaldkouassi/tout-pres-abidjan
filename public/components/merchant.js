@@ -499,22 +499,12 @@ function renderMerchantAuthView(root, state) {
             <button type="submit" class="btn btn-primary btn-block">Se connecter</button>
           </form>
 
-          <div style="margin-top:20px; padding-top:16px; border-top:1px solid var(--border);">
-            <strong style="font-size:13px; color:var(--text-muted); text-transform:uppercase;">Comptes démo (clic rapide pour tester)</strong>
-            <div class="demo-accounts">
-              <button type="button" class="demo-account-btn" data-demo-email="awa@maquis.ci" data-demo-pass="Demo2026!">
-                <div><strong>🍽️ Maquis Chez Tantie Awa</strong><br/><small>Deux-Plateaux • Pro Actif (Wave)</small></div>
-                <span class="badge badge-soft-green">Tester</span>
-              </button>
-              <button type="button" class="demo-account-btn" data-demo-email="cocody@boutique.ci" data-demo-pass="Demo2026!">
-                <div><strong>👟 Cocody Chaussures Express</strong><br/><small>Angré • Pro Trimestriel (MTN MoMo)</small></div>
-                <span class="badge badge-soft-green">Tester</span>
-              </button>
-              <button type="button" class="demo-account-btn" data-demo-email="adjame@boutique.ci" data-demo-pass="Demo2026!">
-                <div><strong>⚠️ Adjamé Style & Pointures</strong><br/><small>Adjamé • En période de grâce (tester renouvellement)</small></div>
-                <span class="badge badge-soft-gold">Tester</span>
-              </button>
-            </div>
+          <div style="margin-top:20px; padding-top:16px; border-top:1px solid var(--border); font-size:13.5px; color:var(--text-muted);">
+            <strong>Besoin d’aide pour démarrer à Abidjan ?</strong>
+            <p style="margin:6px 0 10px;">Notre équipe vous accompagne gratuitement sur WhatsApp pour publier vos premiers plats ou chaussures en 2 minutes.</p>
+            <a href="https://wa.me/2250778639867?text=${encodeURIComponent('Bonjour Tout Près Abidjan 👋 Je souhaite inscrire mon maquis / ma boutique sur la plateforme.')}" target="_blank" rel="noopener" class="btn btn-whatsapp btn-sm">
+              Écrire sur WhatsApp (07 78 63 98 67)
+            </a>
           </div>
         </div>
 
@@ -581,10 +571,6 @@ function renderMerchantAuthView(root, state) {
   root.querySelector('#login-form').addEventListener('submit', (e) => {
     e.preventDefault();
     doLogin(root.querySelector('#login-email').value, root.querySelector('#login-pass').value);
-  });
-
-  root.querySelectorAll('[data-demo-email]').forEach((btn) => {
-    btn.addEventListener('click', () => doLogin(btn.dataset.demoEmail, btn.dataset.demoPass));
   });
 
   root.querySelector('#register-form').addEventListener('submit', async (e) => {

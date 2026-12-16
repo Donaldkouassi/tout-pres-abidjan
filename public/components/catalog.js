@@ -352,9 +352,20 @@ function renderListingCard(item) {
         </div>
 
         <div class="card-footer">
-          <button type="button" class="btn btn-primary btn-block" data-reserve-id="${item.id}">
+          <button type="button" class="btn btn-primary" style="flex:1;" data-reserve-id="${item.id}">
             ${isShoes ? 'Réserver ma pointure' : 'Mettre ma portion de côté'}
           </button>
+          <a
+            href="https://wa.me/?text=${encodeURIComponent(
+              `Regarde sur Tout Près Abidjan : ${item.title} à ${formatXof(item.price_xof)} (${item.commune}) chez ${item.merchant.business_name} 👉 ${window.location.origin}`
+            )}"
+            target="_blank"
+            rel="noopener"
+            class="btn btn-secondary btn-sm"
+            title="Partager sur WhatsApp"
+          >
+            Partager
+          </a>
         </div>
       </div>
     </article>

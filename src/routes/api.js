@@ -481,6 +481,12 @@ export async function handleApiRequest(req, res, url, store) {
       });
     }
 
+    if (method === 'DELETE' && pathname === '/api/admin/demo-listings') {
+      await requireAdmin(req, store);
+      const deleted = await store.purgeDemoListings();
+      return sendJson(res, 200, { deleted });
+    }
+
     const adminPayMatch = pathname.match(/^\/api\/admin\/payments\/(\d+)\/verify$/);
     if (adminPayMatch && method === 'POST') {
       await requireAdmin(req, store);

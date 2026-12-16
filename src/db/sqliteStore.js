@@ -653,5 +653,10 @@ export function createSqliteStore({ dbPath, autoSeed = true } = {}) {
       vals.push(merchantId);
       db.prepare(`UPDATE subscriptions SET ${sets.join(', ')} WHERE merchant_id = ?`).run(...vals);
     },
+
+    async purgeDemoListings() {
+      const result = db.prepare(`DELETE FROM listings WHERE details_json LIKE '%"isDemo":true%'`).run();
+      return result.changes;
+    },
   };
 }
