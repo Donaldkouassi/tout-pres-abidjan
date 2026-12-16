@@ -1,4 +1,3 @@
-import { ABIDJAN_COMMUNES } from '../config.js';
 import { HttpError } from '../lib/http.js';
 import { canMerchantPublish, safeParseJson } from './subscriptions.js';
 
@@ -81,7 +80,7 @@ export async function createListing(store, merchant, payload) {
     throw new HttpError(400, 'Le prix en F CFA doit être d’au moins 200 F CFA.');
   }
 
-  const commune = ABIDJAN_COMMUNES.includes(payload.commune) ? payload.commune : merchant.commune;
+  const commune = String(payload.commune || merchant.commune || '').trim().slice(0, 60) || 'Deux-Plateaux';
   const description = String(payload.description || '').trim();
   const landmark = String(payload.landmark || merchant.landmark || '').trim();
   const pickupUntil = String(payload.pickup_until || (category === 'repas' ? '15h00' : '19h00')).trim();

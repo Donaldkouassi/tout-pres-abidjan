@@ -54,7 +54,7 @@ export async function renderAdminView(root, state) {
       <div class="container section-page">
         <div class="page-header">
           <div>
-            <h1>Cockpit SaaS — Tout Près Abidjan</h1>
+            <h1>Cockpit SaaS — Tout Près Côte d’Ivoire</h1>
             <p>Suivi des abonnements Mobile Money, du MRR en F CFA et des relances WhatsApp commerçants.</p>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">

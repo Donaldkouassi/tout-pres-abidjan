@@ -82,7 +82,7 @@ export async function renderBillingView(root, state) {
           : `
         <div class="banner banner-success">
           <div>
-            <strong>14 jours d’essai gratuit pour chaque maquis ou boutique à Abidjan.</strong>
+            <strong>14 jours d’essai gratuit pour chaque maquis ou boutique en Côte d’Ivoire.</strong>
             Créez votre espace commerçant pour publier vos offres, puis renouvelez en Mobile Money quand vous le souhaitez.
           </div>
           <a href="#/marchand" class="btn btn-lagoon btn-sm">Créer / Ouvrir mon espace</a>
@@ -236,7 +236,7 @@ export async function renderPublicRenewalView(root, renewalToken) {
           </div>
 
           <p style="color:var(--text-muted); font-size:14px;">
-            Pas besoin de mot de passe : choisissez votre forfait et validez par <strong>Wave, Orange Money, MTN MoMo ou Moov Money</strong> pour prolonger immédiatement votre visibilité sur Tout Près Abidjan.
+            Pas besoin de mot de passe : choisissez votre forfait et validez par <strong>Wave, Orange Money, MTN MoMo ou Moov Money</strong> pour prolonger immédiatement votre visibilité sur Tout Près Côte d’Ivoire.
           </p>
 
           <div class="plans-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">

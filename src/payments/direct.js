@@ -16,7 +16,7 @@ export const directProvider = {
 
     const waMessage =
       `Bonjour Donald 👋\n` +
-      `Je viens de payer mon abonnement Tout Près Abidjan :\n` +
+      `Je viens de payer mon abonnement Tout Près Côte d’Ivoire :\n` +
       `• Commerce : ${merchant.business_name} (${merchant.commune})\n` +
       `• Forfait : ${planName}\n` +
       `• Montant : ${formatXof(amountXof)}\n` +

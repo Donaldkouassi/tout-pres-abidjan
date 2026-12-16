@@ -5,18 +5,18 @@
   --surface-alt: #F3F1EC;
   --border: #E5E2DC;
   --border-strong: #CCC7BD;
-  --ink: #141413;
-  --ink-secondary: #4A4742;
-  --ink-muted: #757068;
-  --text: #141413;
-  --text-muted: #757068;
-  --accent: #F46416;
-  --primary: #F46416;
-  --lagoon: #006B4F;
-  --accent-hover: #D6510C;
-  --accent-tint: #FFF3EC;
-  --forest: #006B4F;
-  --forest-tint: #E7F5F0;
+  --ink: #0F2617;
+  --ink-secondary: #3E4D42;
+  --ink-muted: #6C756E;
+  --text: #0F2617;
+  --text-muted: #6C756E;
+  --accent: #B84B0A;
+  --primary: #B84B0A;
+  --lagoon: #0E341D;
+  --accent-hover: #993C07;
+  --accent-tint: #FBF1EB;
+  --forest: #0E341D;
+  --forest-tint: #E9F2EC;
   --amber: #B2730B;
   --amber-tint: #FCF5E6;
   --danger: #B91C1C;
@@ -99,7 +99,7 @@ button, input, select, textarea {
 }
 
 .brand-logo {
-  height: 42px;
+  height: 44px;
   width: auto;
   display: block;
   object-fit: contain;

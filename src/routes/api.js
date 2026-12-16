@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { ABIDJAN_COMMUNES, CONFIG, MOBILE_MONEY_OPERATORS, SUBSCRIPTION_PLANS } from '../config.js';
+import { ABIDJAN_COMMUNES, ALL_CI_LOCATIONS, CONFIG, INTERIOR_CITIES, MOBILE_MONEY_OPERATORS, SUBSCRIPTION_PLANS } from '../config.js';
 import {
   clearSessionCookie,
   getAuthUser,
@@ -64,7 +64,9 @@ export async function handleApiRequest(req, res, url, store) {
     if (method === 'GET' && pathname === '/api/meta') {
       const stats = await store.getPublicMetaStats();
       return sendJson(res, 200, {
-        communes: ABIDJAN_COMMUNES,
+        communes: ALL_CI_LOCATIONS,
+        abidjanCommunes: ABIDJAN_COMMUNES,
+        interiorCities: INTERIOR_CITIES,
         plans: Object.values(SUBSCRIPTION_PLANS),
         operators: Object.values(MOBILE_MONEY_OPERATORS),
         paymentMode: CONFIG.paymentMode,
@@ -119,7 +121,7 @@ export async function handleApiRequest(req, res, url, store) {
       const fullName = String(data.full_name || '').trim();
       const businessName = String(data.business_name || '').trim();
       const vertical = ['repas', 'chaussures', 'mixte'].includes(data.vertical) ? data.vertical : 'repas';
-      const commune = ABIDJAN_COMMUNES.includes(data.commune) ? data.commune : 'Deux-Plateaux';
+      const commune = String(data.commune || '').trim().slice(0, 60) || 'Deux-Plateaux';
       const landmark = String(data.landmark || '').trim();
       const phone = normalizeIvorianPhone(data.phone || data.whatsapp_phone);
 

@@ -34,7 +34,7 @@ export async function createReservation(store, payload) {
       ? `${result.listing_title} — Pointure ${selectedSize} (x${quantity})`
       : `${result.listing_title} (x${quantity} portion${quantity > 1 ? 's' : ''})`;
 
-  const waText = `Bonjour ${result.merchant_name} 👋\nJ’ai réservé sur Tout Près Abidjan :\n• ${detailLine}\n• Total : ${formatXof(result.reservation.total_xof)}\n• Code retrait : ${result.reservation.pickup_code}\n• Passage prévu : ${result.reservation.pickup_time}\n• Nom : ${customerName}${note ? `\n• Note : ${note}` : ''}`;
+  const waText = `Bonjour ${result.merchant_name} 👋\nJ’ai réservé sur Tout Près Côte d’Ivoire :\n• ${detailLine}\n• Total : ${formatXof(result.reservation.total_xof)}\n• Code retrait : ${result.reservation.pickup_code}\n• Passage prévu : ${result.reservation.pickup_time}\n• Nom : ${customerName}${note ? `\n• Note : ${note}` : ''}`;
 
   return {
     reservation: result.reservation,
@@ -54,7 +54,7 @@ export async function getMerchantReservations(store, merchantId) {
     ...r,
     customer_whatsapp_url: formatWhatsAppUrl(
       r.customer_phone,
-      `Bonjour ${r.customer_name}, ici ${r.pickup_code} sur Tout Près Abidjan : votre réservation "${r.listing_title}" (${formatXof(r.total_xof)}) est bien prête !`
+      `Bonjour ${r.customer_name}, ici ${r.pickup_code} sur Tout Près Côte d’Ivoire : votre réservation "${r.listing_title}" (${formatXof(r.total_xof)}) est bien prête !`
     ),
   }));
 }

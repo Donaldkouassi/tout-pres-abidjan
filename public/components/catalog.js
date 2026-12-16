@@ -7,6 +7,7 @@ import {
   formatXof,
   getFavorites,
   openModal,
+  renderLocationOptions,
   showToast,
   toggleFavorite,
 } from '../app.js';
@@ -30,10 +31,11 @@ const SHOE_SIZES = ['37', '38', '39', '40', '41', '42', '43', '44', '45'];
 
 export async function renderCatalogView(root, meta) {
   const stats = meta?.stats || {};
-  const communes = meta?.communes || [];
+  const abidjanList = meta?.abidjanCommunes || [];
+  const interiorList = meta?.interiorCities || [];
   const isShoes = catalogState.category === 'chaussures';
 
-  // Fetch unfiltered category list once for live mosaic & commune counters
+  // Fetch unfiltered category list once for live mosaic & city counters
   try {
     const allRes = await api(`/api/listings?category=${encodeURIComponent(catalogState.category)}`);
     catalogState.allCategoryItems = allRes.listings || [];
@@ -46,6 +48,27 @@ export async function renderCatalogView(root, meta) {
     communeCounts[item.commune] = (communeCounts[item.commune] || 0) + 1;
   }
 
+  // Highlight key cities & active communes in the quick-bar (Abidjan + Interior transit cities)
+  const featuredStrip = [
+    ...new Set([
+      ...Object.keys(communeCounts),
+      'Deux-Plateaux',
+      'Cocody',
+      'Plateau',
+      'Marcory',
+      'Yopougon',
+      'Toumodi',
+      'Yamoussoukro',
+      'Bouaké',
+      'Grand-Bassam',
+      'San-Pédro',
+      'Daloa',
+      'Korhogo',
+      ...abidjanList.slice(0, 6),
+      ...interiorList.slice(0, 6),
+    ]),
+  ];
+
   const mosaicItems = catalogState.allCategoryItems.slice(0, 3);
   const favCount = getFavorites().length;
 
@@ -56,18 +79,18 @@ export async function renderCatalogView(root, meta) {
           <div>
             <div class="market-kicker">
               <span class="live-dot"></span>
-              Stock confirmé en direct à Abidjan
+              Stock confirmé partout en Côte d’Ivoire
             </div>
             <h1>${
               isShoes
-                ? 'Chaussures disponibles à ta pointure, vérifiées en boutique.'
-                : 'Repas du jour à Abidjan, filtrés par commune et par budget.'
+                ? 'Chaussures disponibles à ta pointure, à Abidjan et dans tout le pays.'
+                : 'Ton plat du jour partout en Côte d’Ivoire — même en voyage.'
             }</h1>
             <p class="market-sub">
               ${
                 isShoes
-                  ? 'Comparez les paires réellement en stock aujourd’hui, cliquez sur votre pointure et réservez votre essayage avant de vous déplacer.'
-                  : 'Cherchez un plat précis (foutou banane sauce graine, garba, poisson braisé), comparez les maquis du quartier et mettez votre portion de côté.'
+                  ? 'Abidjan, Yamoussoukro, Bouaké, Toumodi, San-Pédro… Comparez les paires réellement en stock, cliquez votre pointure et réservez votre essayage.'
+                  : 'À Abidjan ou de passage à Toumodi, Yamoussoukro, Bouaké ou San-Pédro : cherchez un plat précis, filtrez par ville et budget F CFA, puis réservez votre portion.'
               }
             </p>
           </div>
@@ -127,15 +150,9 @@ export async function renderCatalogView(root, meta) {
             </div>
 
             <div class="search-cell">
-              <label for="filter-commune">Commune</label>
+              <label for="filter-commune">Ville / Commune</label>
               <select id="filter-commune" class="search-inline-select">
-                <option value="all">Tout Abidjan</option>
-                ${communes
-                  .map(
-                    (c) =>
-                      `<option value="${escapeHtml(c)}" ${catalogState.commune === c ? 'selected' : ''}>${escapeHtml(c)}</option>`
-                  )
-                  .join('')}
+                ${renderLocationOptions(meta, catalogState.commune, true)}
               </select>
             </div>
 
@@ -193,9 +210,9 @@ export async function renderCatalogView(root, meta) {
       <div class="container">
         <div class="commune-bar-inner" id="commune-strip">
           <button type="button" class="commune-btn ${catalogState.commune === 'all' ? 'active' : ''}" data-cstrip="all">
-            Tout Abidjan <span class="c-cnt">(${catalogState.allCategoryItems.length})</span>
+            Toute la Côte d’Ivoire <span class="c-cnt">(${catalogState.allCategoryItems.length})</span>
           </button>
-          ${communes
+          ${featuredStrip
             .map((c) => {
               const cnt = communeCounts[c] || 0;
               return `
@@ -340,15 +357,18 @@ async function loadAndRenderListings(root) {
     const label = catalogState.category === 'chaussures' ? 'modèle(s) en stock' : 'plat(s) disponible(s)';
     titleEl.textContent = catalogState.onlyFavorites
       ? `${items.length} favori(s) sauvegardé(s)`
-      : `${items.length} ${label}${catalogState.commune !== 'all' ? ` — ${catalogState.commune}` : ' à Abidjan'}`;
+      : `${items.length} ${label}${catalogState.commune !== 'all' ? ` — ${catalogState.commune}` : ' en Côte d’Ivoire'}`;
 
     if (items.length === 0) {
       container.className = '';
       container.innerHTML = `
         <div class="empty-state">
-          <h3 style="margin-top:0; color:var(--ink);">Aucun résultat pour ces critères</h3>
-          <p style="margin-bottom:14px;">Essayez une autre commune d’Abidjan ou augmentez légèrement le budget.</p>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-filters">Tout afficher</button>
+          <h3 style="margin-top:0; color:var(--ink);">Aucune offre publiée ici pour le moment</h3>
+          <p style="margin-bottom:14px;">Essayez une autre ville / commune ou soyez le premier commerçant à publier dans cette localité (14 jours gratuits).</p>
+          <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-filters">Tout afficher</button>
+            <a href="#/marchand" class="btn btn-accent btn-sm">Inscrire mon maquis / boutique</a>
+          </div>
         </div>
       `;
       container.querySelector('#btn-reset-filters')?.addEventListener('click', () => {
@@ -510,7 +530,7 @@ function renderListingCard(item, isFav) {
           </button>
           <a
             href="https://wa.me/?text=${encodeURIComponent(
-              `${item.title} à ${formatXof(item.price_xof)} (${item.commune} — ${item.merchant.business_name}) sur Tout Près Abidjan : ${window.location.origin}`
+              `${item.title} à ${formatXof(item.price_xof)} (${item.commune} — ${item.merchant.business_name}) sur Tout Près Côte d’Ivoire : ${window.location.origin}`
             )}"
             target="_blank"
             rel="noopener"
@@ -528,7 +548,7 @@ function renderListingCard(item, isFav) {
 
 function openQuickViewModal(item, onSuccess) {
   const isShoes = item.category === 'chaussures';
-  const mapsQuery = encodeURIComponent(`${item.merchant.business_name} ${item.landmark || ''} ${item.commune} Abidjan Côte d'Ivoire`);
+  const mapsQuery = encodeURIComponent(`${item.merchant.business_name} ${item.landmark || ''} ${item.commune} Côte d'Ivoire`);
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${mapsQuery}`;
 
   openModal(
@@ -703,7 +723,7 @@ function openReservationModal(listing, onSuccess) {
       showToast('Réservation confirmée !', 'success');
       if (onSuccess) onSuccess();
 
-      const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${result.merchant_name} ${result.landmark || ''} ${result.commune} Abidjan`)}`;
+      const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${result.merchant_name} ${result.landmark || ''} ${result.commune} Côte d'Ivoire`)}`;
 
       openModal(
         'Réservation enregistrée',

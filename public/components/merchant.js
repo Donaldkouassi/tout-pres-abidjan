@@ -7,6 +7,7 @@ import {
   openModal,
   closeModal,
   refreshAuthAndRoute,
+  renderLocationOptions,
   showToast,
   statusBadgeHtml,
 } from '../app.js';
@@ -24,9 +25,9 @@ export async function renderMerchantView(root, state) {
   try {
     const data = await api('/api/merchant/dashboard');
     const { merchant, subscription, listings, reservations, stats } = data;
-    const communes = state.meta?.communes || [];
-    const paidPlans = (state.meta?.plans || []).filter((p) => p.priceXof > 0);
-    const operators = state.meta?.operators || [];
+    const meta = state.meta || {};
+    const paidPlans = (meta.plans || []).filter((p) => p.priceXof > 0);
+    const operators = meta.operators || [];
 
     root.innerHTML = `
       <div class="container section-page">
@@ -54,7 +55,7 @@ export async function renderMerchantView(root, state) {
           <div class="banner banner-warning">
             <div>
               <strong>Votre abonnement est en période de grâce (${subscription.grace_days_remaining} jour(s) restants).</strong>
-              Renouvelez en Mobile Money maintenant pour garder vos offres visibles sur Abidjan.
+              Renouvelez en Mobile Money maintenant pour garder vos offres visibles partout en Côte d’Ivoire.
             </div>
             <button type="button" class="btn btn-primary btn-sm" id="btn-quick-renew">Renouveler via Mobile Money</button>
           </div>
@@ -125,7 +126,7 @@ export async function renderMerchantView(root, state) {
     });
 
     root.querySelector('#btn-new-listing')?.addEventListener('click', () => {
-      openCreateListingModal(merchant, communes, () => renderMerchantView(root, state));
+      openCreateListingModal(merchant, meta, () => renderMerchantView(root, state));
     });
 
     root.querySelector('#btn-quick-renew')?.addEventListener('click', () => {
@@ -332,7 +333,7 @@ function renderMerchantReservationsTab(container, reservations, reload) {
   });
 }
 
-function openCreateListingModal(merchant, communes, onCreated) {
+function openCreateListingModal(merchant, meta, onCreated) {
   const defaultCat = merchant.vertical === 'chaussures' ? 'chaussures' : 'repas';
 
   openModal(
@@ -348,12 +349,11 @@ function openCreateListingModal(merchant, communes, onCreated) {
       </div>
 
       <div class="field">
-        <label for="nl-commune">Commune</label>
-        <select id="nl-commune" class="select">
-          ${communes
-            .map((c) => `<option value="${escapeHtml(c)}" ${c === merchant.commune ? 'selected' : ''}>${escapeHtml(c)}</option>`)
-            .join('')}
-        </select>
+        <label for="nl-commune">Ville / Commune (CI)</label>
+        <input id="nl-commune" class="input" list="ci-locations-list" value="${escapeHtml(merchant.commune || 'Deux-Plateaux')}" placeholder="Ex. Toumodi, Yamoussoukro, Cocody…" required />
+        <datalist id="ci-locations-list">
+          ${(meta?.communes || []).map((c) => `<option value="${escapeHtml(c)}"></option>`).join('')}
+        </datalist>
       </div>
 
       <div class="field form-full">
@@ -461,7 +461,7 @@ function openCreateListingModal(merchant, communes, onCreated) {
       }
 
       await api('/api/merchant/listings', { method: 'POST', body });
-      showToast('Offre publiée et visible sur Abidjan !', 'success');
+      showToast('Offre publiée et visible sur Tout Près Côte d’Ivoire !', 'success');
       closeModal();
       onCreated();
     } catch (err) {
@@ -473,14 +473,14 @@ function openCreateListingModal(merchant, communes, onCreated) {
 }
 
 function renderMerchantAuthView(root, state) {
-  const communes = state.meta?.communes || [];
+  const meta = state.meta || {};
 
   root.innerHTML = `
     <div class="container section-page">
       <div class="page-header">
         <div>
-          <h1>Espace Maquis & Boutiques d’Abidjan</h1>
-          <p>Publiez vos plats du jour ou vos pointures en stock, recevez des réservations et encaissez plus vite. 14 jours gratuits, puis abonnement Mobile Money.</p>
+          <h1>Espace Maquis & Boutiques — Côte d’Ivoire</h1>
+          <p>À Abidjan, Toumodi, Yamoussoukro, Bouaké, San-Pédro ou ailleurs en Côte d’Ivoire : publiez vos plats du jour ou vos pointures en stock. 14 jours gratuits, puis abonnement Mobile Money.</p>
         </div>
       </div>
 
@@ -490,7 +490,7 @@ function renderMerchantAuthView(root, state) {
           <form id="login-form" style="display:flex; flex-direction:column; gap:12px;">
             <div class="field">
               <label for="login-email">Email</label>
-              <input id="login-email" class="input" type="email" placeholder="ex. awa@maquis.ci" required />
+              <input id="login-email" class="input" type="email" placeholder="ex. contact@monmaquis.ci" required />
             </div>
             <div class="field">
               <label for="login-pass">Mot de passe</label>
@@ -500,9 +500,9 @@ function renderMerchantAuthView(root, state) {
           </form>
 
           <div style="margin-top:20px; padding-top:16px; border-top:1px solid var(--border); font-size:13.5px; color:var(--text-muted);">
-            <strong>Besoin d’aide pour démarrer à Abidjan ?</strong>
-            <p style="margin:6px 0 10px;">Notre équipe vous accompagne gratuitement sur WhatsApp pour publier vos premiers plats ou chaussures en 2 minutes.</p>
-            <a href="https://wa.me/2250778639867?text=${encodeURIComponent('Bonjour Tout Près Abidjan 👋 Je souhaite inscrire mon maquis / ma boutique sur la plateforme.')}" target="_blank" rel="noopener" class="btn btn-whatsapp btn-sm">
+            <strong>Besoin d’aide pour démarrer ?</strong>
+            <p style="margin:6px 0 10px;">Notre équipe vous accompagne gratuitement sur WhatsApp partout en Côte d’Ivoire pour publier vos premiers plats ou chaussures en 2 minutes.</p>
+            <a href="https://wa.me/2250778639867?text=${encodeURIComponent('Bonjour Tout Près Côte d’Ivoire 👋 Je souhaite inscrire mon maquis / ma boutique sur la plateforme.')}" target="_blank" rel="noopener" class="btn btn-whatsapp btn-sm">
               Écrire sur WhatsApp (07 78 63 98 67)
             </a>
           </div>
@@ -513,7 +513,7 @@ function renderMerchantAuthView(root, state) {
           <form id="register-form" class="form-grid">
             <div class="field form-full">
               <label for="reg-biz">Nom du maquis ou de la boutique</label>
-              <input id="reg-biz" class="input" type="text" placeholder="Ex. Maquis Le Baobab ou Yopougon Sneakers" required />
+              <input id="reg-biz" class="input" type="text" placeholder="Ex. Maquis Le Baobab Toumodi ou Cocody Sneakers" required />
             </div>
             <div class="field">
               <label for="reg-name">Nom du gérant</label>
@@ -528,18 +528,19 @@ function renderMerchantAuthView(root, state) {
               </select>
             </div>
             <div class="field">
-              <label for="reg-commune">Commune à Abidjan</label>
-              <select id="reg-commune" class="select">
-                ${communes.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
-              </select>
+              <label for="reg-commune">Ville / Commune (Côte d’Ivoire)</label>
+              <input id="reg-commune" class="input" list="reg-locations-list" placeholder="Ex. Toumodi, Yamoussoukro, Cocody…" required />
+              <datalist id="reg-locations-list">
+                ${(meta.communes || []).map((c) => `<option value="${escapeHtml(c)}"></option>`).join('')}
+              </datalist>
             </div>
             <div class="field">
               <label for="reg-phone">WhatsApp / Mobile Money</label>
               <input id="reg-phone" class="input" type="tel" placeholder="07 08 11 22 33" required />
             </div>
             <div class="field form-full">
-              <label for="reg-landmark">Repère précis dans le quartier</label>
-              <input id="reg-landmark" class="input" type="text" placeholder="Ex. En face de la station Total, Carrefour Angré" />
+              <label for="reg-landmark">Repère précis (gare, carrefour, quartier)</label>
+              <input id="reg-landmark" class="input" type="text" placeholder="Ex. Près de la gare routière, face station Total…" />
             </div>
             <div class="field">
               <label for="reg-email">Email de connexion</label>
@@ -589,7 +590,7 @@ function renderMerchantAuthView(root, state) {
           password: root.querySelector('#reg-pass').value,
         },
       });
-      showToast('Bienvenue sur Tout Près Abidjan ! Essai 14 jours activé.', 'success');
+      showToast('Bienvenue sur Tout Près Côte d’Ivoire ! Essai 14 jours activé.', 'success');
       await refreshAuthAndRoute('#/marchand');
     } catch (err) {
       showToast(err.message, 'error');

@@ -45,7 +45,7 @@ export const CONFIG = {
   webhookSecret: process.env.WEBHOOK_SECRET || 'tout-pres-abidjan-dev-webhook-secret-2026',
   paymentMode: (process.env.PAYMENT_MODE || 'direct').toLowerCase(),
   directPayment: {
-    ownerName: process.env.DIRECT_OWNER_NAME || 'Donald — Tout Près Abidjan',
+    ownerName: process.env.DIRECT_OWNER_NAME || 'Donald — Tout Près Côte d’Ivoire',
     waveNumber: process.env.DIRECT_WAVE_NUMBER || '07 78 63 98 67',
     orangeNumber: process.env.DIRECT_ORANGE_NUMBER || '07 78 63 98 67',
     whatsappNumber: process.env.DIRECT_WHATSAPP_NUMBER || '+2250778639867',
@@ -79,7 +79,46 @@ export const ABIDJAN_COMMUNES = [
   'Koumassi',
   'Abobo',
   'Port-Bouët',
+  'Bingerville',
 ];
+
+export const INTERIOR_CITIES = [
+  'Toumodi',
+  'Yamoussoukro',
+  'Bouaké',
+  'Grand-Bassam',
+  'San-Pédro',
+  'Daloa',
+  'Korhogo',
+  'Assinie',
+  'Tiassalé',
+  'N’Douci',
+  'Dabou',
+  'Gagnoa',
+  'Man',
+  'Abengourou',
+  'Aboisso',
+  'Adzopé',
+  'Agboville',
+  'Divo',
+  'Soubré',
+  'Bondoukou',
+  'Dimbokro',
+  'Bouaflé',
+  'Ferkessédougou',
+  'Séguéla',
+  'Odienné',
+  'Sassandra',
+  'Jacqueville',
+  'Bonoua',
+  'Sinfra',
+  'Issia',
+  'Katiola',
+  'Guiglo',
+  'Duékoué',
+];
+
+export const ALL_CI_LOCATIONS = [...ABIDJAN_COMMUNES, ...INTERIOR_CITIES];
 
 export const MOBILE_MONEY_OPERATORS = {
   wave: {
@@ -153,7 +192,7 @@ export const SUBSCRIPTION_PLANS = {
       'Jusqu’à 15 plats ou paires en ligne',
       'Confirmation disponibilité du matin en 1 clic',
       'Codes de retrait et suivi des ventes',
-      'Badge Commerçant Vérifié Abidjan',
+      'Badge Commerçant Vérifié Côte d’Ivoire',
     ],
   },
   pro_monthly: {
@@ -195,7 +234,7 @@ export const SUBSCRIPTION_PLANS = {
     maxListings: 200,
     featured: true,
     badge: '-25 % • Meilleure offre',
-    description: 'Un an complet de visibilité prioritaire sur Abidjan à tarif préférentiel.',
+    description: 'Un an complet de visibilité prioritaire partout en Côte d’Ivoire à tarif préférentiel.',
     features: [
       'Tous les avantages Pro Croissance',
       'Économisez 29 800 F CFA sur l’année',

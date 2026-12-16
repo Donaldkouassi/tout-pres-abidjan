@@ -1,11 +1,11 @@
 {
-  "name": "Tout Près Abidjan",
+  "name": "Tout Près Côte d'Ivoire",
   "short_name": "Tout Près",
-  "description": "Trouvez votre repas du jour en maquis ou vos chaussures à votre pointure à Abidjan selon votre budget.",
+  "description": "Trouvez votre repas du jour en maquis ou vos chaussures à votre pointure partout en Côte d'Ivoire selon votre budget.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#FFFFFF",
-  "theme_color": "#006B4F",
+  "theme_color": "#0E341D",
   "lang": "fr-CI",
   "icons": [
     {

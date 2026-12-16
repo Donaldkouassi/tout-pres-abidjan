@@ -79,6 +79,30 @@ export function formatXof(amount) {
   return `${Number(amount || 0).toLocaleString('fr-FR')} F CFA`;
 }
 
+export function renderLocationOptions(meta, selectedValue = '', includeAll = false) {
+  const abidjan = meta?.abidjanCommunes || meta?.communes || [];
+  const interior = meta?.interiorCities || [];
+  let html = '';
+  if (includeAll) {
+    html += `<option value="all" ${selectedValue === 'all' || !selectedValue ? 'selected' : ''}>Toute la Côte d’Ivoire</option>`;
+  }
+  if (abidjan.length > 0) {
+    html += `<optgroup label="Abidjan (Communes)">`;
+    html += abidjan
+      .map((c) => `<option value="${escapeHtml(c)}" ${selectedValue === c ? 'selected' : ''}>${escapeHtml(c)}</option>`)
+      .join('');
+    html += `</optgroup>`;
+  }
+  if (interior.length > 0) {
+    html += `<optgroup label="Villes de l’intérieur (Côte d’Ivoire)">`;
+    html += interior
+      .map((c) => `<option value="${escapeHtml(c)}" ${selectedValue === c ? 'selected' : ''}>${escapeHtml(c)}</option>`)
+      .join('');
+    html += `</optgroup>`;
+  }
+  return html;
+}
+
 export function formatDate(iso) {
   if (!iso) return '—';
   const d = new Date(iso);
