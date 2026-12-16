@@ -10,13 +10,13 @@
   --ink-muted: #757068;
   --text: #141413;
   --text-muted: #757068;
-  --accent: #C84314;
-  --primary: #C84314;
-  --lagoon: #0F5E47;
-  --accent-hover: #A9350D;
-  --accent-tint: #FDF2EE;
-  --forest: #0F5E47;
-  --forest-tint: #EAF5F1;
+  --accent: #F46416;
+  --primary: #F46416;
+  --lagoon: #006B4F;
+  --accent-hover: #D6510C;
+  --accent-tint: #FFF3EC;
+  --forest: #006B4F;
+  --forest-tint: #E7F5F0;
   --amber: #B2730B;
   --amber-tint: #FCF5E6;
   --danger: #B91C1C;
@@ -96,6 +96,21 @@ button, input, select, textarea {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.brand-logo {
+  height: 42px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+}
+
+.footer-logo {
+  height: 34px;
+  width: auto;
+  display: block;
+  margin-bottom: 6px;
+  object-fit: contain;
 }
 
 .brand-mark {

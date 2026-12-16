@@ -4,7 +4,15 @@
   "description": "Trouvez votre repas du jour en maquis ou vos chaussures à votre pointure à Abidjan selon votre budget.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#FAF7F2",
-  "theme_color": "#D9531E",
-  "lang": "fr-CI"
+  "background_color": "#FFFFFF",
+  "theme_color": "#006B4F",
+  "lang": "fr-CI",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
 }
