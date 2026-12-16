@@ -156,7 +156,7 @@ function renderMerchantListingsTab(container, listings, reload) {
     container.innerHTML = `
       <div class="empty-state">
         <h3>Aucune offre publiée pour le moment</h3>
-        <p>Cliquez sur « + Publier une offre » pour mettre en ligne votre premier plat ou modèle de chaussures.</p>
+        <p>Cliquez sur « + Publier une offre » pour mettre en ligne votre premier plat du jour.</p>
       </div>
     `;
     return;

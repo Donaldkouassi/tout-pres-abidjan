@@ -115,10 +115,58 @@ export async function renderCatalogView(root, meta) {
               <span class="live-dot"></span>
               En direct en Côte d’Ivoire - Plats confirmés aujourd’hui
             </div>
-            <h1>Envie d’un bon <em>foutou, garba ou poisson braisé</em> ? Trouve-le tout près.</h1>
+            <h1>Tu as quel budget ? Trouve <em>où manger tout près</em> maintenant.</h1>
             <p class="hero-sub-dark">
-              À Abidjan ou sur la route vers Toumodi, Yamoussoukro, Bouaké et San-Pédro : tape le plat que tu veux manger, choisis ta ville et ton budget en F CFA, puis mets ta portion de côté.
+              À Abidjan ou en voyage à Toumodi, Yamoussoukro, Bouaké ou San-Pédro : indique ton budget en F CFA et ta ville pour voir immédiatement les maquis et restaurants où tu peux manger.
             </p>
+
+            <div class="budget-finder-box" id="hero-budget-finder">
+              <div class="budget-finder-top">
+                <span class="budget-finder-label">Mon budget pour manger</span>
+                <span class="budget-amount-display" id="hero-budget-display">${
+                  catalogState.maxPrice ? `≤ ${formatXof(catalogState.maxPrice)}` : 'Tous les budgets'
+                }</span>
+              </div>
+
+              <div class="budget-finder-inputs">
+                <input
+                  id="hero-budget-input"
+                  class="budget-dark-input"
+                  type="number"
+                  min="500"
+                  step="250"
+                  value="${escapeHtml(catalogState.maxPrice)}"
+                  placeholder="Ex. 2000 F CFA"
+                />
+                <select id="hero-commune-select" class="budget-dark-select">
+                  ${renderLocationOptions(meta, catalogState.commune, true)}
+                </select>
+              </div>
+
+              <input
+                id="hero-budget-slider"
+                class="budget-slider"
+                type="range"
+                min="500"
+                max="6000"
+                step="250"
+                value="${Number(catalogState.maxPrice || 2000)}"
+                aria-label="Choisir mon budget maximum en F CFA"
+              />
+
+              <div class="budget-quick-pills">
+                <button type="button" class="budget-pill-btn ${!catalogState.maxPrice ? 'active' : ''}" data-hbudget="">Tout</button>
+                <button type="button" class="budget-pill-btn ${String(catalogState.maxPrice) === '1000' ? 'active' : ''}" data-hbudget="1000">1 000 F</button>
+                <button type="button" class="budget-pill-btn ${String(catalogState.maxPrice) === '1500' ? 'active' : ''}" data-hbudget="1500">1 500 F</button>
+                <button type="button" class="budget-pill-btn ${String(catalogState.maxPrice) === '2000' ? 'active' : ''}" data-hbudget="2000">2 000 F</button>
+                <button type="button" class="budget-pill-btn ${String(catalogState.maxPrice) === '3000' ? 'active' : ''}" data-hbudget="3000">3 000 F</button>
+                <button type="button" class="budget-pill-btn ${String(catalogState.maxPrice) === '5000' ? 'active' : ''}" data-hbudget="5000">5 000 F</button>
+              </div>
+
+              <button type="button" class="btn btn-accent btn-lg btn-block" id="btn-hero-find-food">
+                Trouver où manger maintenant
+              </button>
+            </div>
 
             <div class="craving-row" id="craving-row">
               ${QUICK_CRAVINGS.map(
@@ -303,10 +351,79 @@ export async function renderCatalogView(root, meta) {
   // Initialize 3D Hero Carousel Engine
   init3DShowcase(root, showcaseDishes, () => loadAndRenderListings(root));
 
-  // Quick craving chips inside hero
+  // Quick craving chips + live Hero Budget Finder
   const qInput = root.querySelector('#filter-q');
   const communeSelect = root.querySelector('#filter-commune');
   const budgetInput = root.querySelector('#filter-budget');
+  const heroBudgetInput = root.querySelector('#hero-budget-input');
+  const heroBudgetSlider = root.querySelector('#hero-budget-slider');
+  const heroCommuneSelect = root.querySelector('#hero-commune-select');
+  const heroBudgetDisplay = root.querySelector('#hero-budget-display');
+  const heroFindBtn = root.querySelector('#btn-hero-find-food');
+
+  function syncBudgetControls({ triggerLoad = true } = {}) {
+    const budgetVal = catalogState.maxPrice ? Number(catalogState.maxPrice) : 0;
+    heroBudgetInput.value = catalogState.maxPrice;
+    budgetInput.value = catalogState.maxPrice;
+    if (budgetVal >= 500 && budgetVal <= 6000) heroBudgetSlider.value = String(budgetVal);
+    heroCommuneSelect.value = catalogState.commune;
+    communeSelect.value = catalogState.commune;
+
+    heroBudgetDisplay.textContent = budgetVal > 0 ? `≤ ${formatXof(budgetVal)}` : 'Tous les budgets';
+
+    const matchingCount = catalogState.allDishes.filter((d) => {
+      const okBudget = !budgetVal || d.price_xof <= budgetVal;
+      const okCity = catalogState.commune === 'all' || d.commune.toLowerCase() === catalogState.commune.toLowerCase();
+      return okBudget && okCity;
+    }).length;
+
+    const placeWord = matchingCount > 1 ? 'plats disponibles' : 'plat disponible';
+    const citySuffix = catalogState.commune !== 'all' ? ` à ${catalogState.commune}` : '';
+    heroFindBtn.textContent = budgetVal > 0
+      ? `Voir les ${matchingCount} ${placeWord}${citySuffix} (≤ ${budgetVal.toLocaleString('fr-FR')} F)`
+      : `Voir les ${matchingCount} ${placeWord}${citySuffix}`;
+
+    root.querySelectorAll('[data-hbudget]').forEach((b) =>
+      b.classList.toggle('active', b.dataset.hbudget === String(catalogState.maxPrice || ''))
+    );
+    root.querySelectorAll('[data-budget]').forEach((b) =>
+      b.classList.toggle('active', b.dataset.budget === String(catalogState.maxPrice || ''))
+    );
+    root.querySelectorAll('[data-cstrip]').forEach((b) =>
+      b.classList.toggle('active', b.dataset.cstrip === catalogState.commune)
+    );
+
+    if (triggerLoad) loadAndRenderListings(root);
+  }
+
+  heroBudgetInput.addEventListener('input', () => {
+    catalogState.maxPrice = heroBudgetInput.value;
+    syncBudgetControls({ triggerLoad: true });
+  });
+
+  heroBudgetSlider.addEventListener('input', () => {
+    catalogState.maxPrice = heroBudgetSlider.value;
+    syncBudgetControls({ triggerLoad: true });
+  });
+
+  heroCommuneSelect.addEventListener('change', () => {
+    catalogState.commune = heroCommuneSelect.value;
+    syncBudgetControls({ triggerLoad: true });
+  });
+
+  root.querySelectorAll('[data-hbudget]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      catalogState.maxPrice = btn.dataset.hbudget;
+      syncBudgetControls({ triggerLoad: true });
+    });
+  });
+
+  heroFindBtn.addEventListener('click', () => {
+    loadAndRenderListings(root);
+    root.querySelector('#results-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  syncBudgetControls({ triggerLoad: false });
 
   root.querySelectorAll('[data-craving]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -317,13 +434,9 @@ export async function renderCatalogView(root, meta) {
       catalogState.maxPrice = preset.maxPrice;
       catalogState.subcategory = 'all';
       qInput.value = preset.q;
-      communeSelect.value = preset.commune;
-      budgetInput.value = preset.maxPrice;
       root.querySelectorAll('[data-foodtab]').forEach((t) => t.classList.toggle('active', t.dataset.foodtab === 'all'));
-      root.querySelectorAll('[data-cstrip]').forEach((b) => b.classList.toggle('active', b.dataset.cstrip === preset.commune));
-      root.querySelectorAll('[data-budget]').forEach((b) => b.classList.toggle('active', b.dataset.budget === preset.maxPrice));
-      loadAndRenderListings(root);
-      root.querySelector('#menu-search-anchor')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      syncBudgetControls({ triggerLoad: true });
+      root.querySelector('#results-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   });
 
@@ -340,10 +453,7 @@ export async function renderCatalogView(root, meta) {
   root.querySelectorAll('[data-cstrip]').forEach((btn) => {
     btn.addEventListener('click', () => {
       catalogState.commune = btn.dataset.cstrip;
-      communeSelect.value = catalogState.commune;
-      root.querySelectorAll('[data-cstrip]').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      loadAndRenderListings(root);
+      syncBudgetControls({ triggerLoad: true });
     });
   });
 
@@ -365,16 +475,13 @@ export async function renderCatalogView(root, meta) {
 
   communeSelect.addEventListener('change', (e) => {
     catalogState.commune = e.target.value;
-    root.querySelectorAll('[data-cstrip]').forEach((b) => {
-      b.classList.toggle('active', b.dataset.cstrip === catalogState.commune);
-    });
-    loadAndRenderListings(root);
+    syncBudgetControls({ triggerLoad: true });
   });
 
   budgetInput.addEventListener('input', () => {
     catalogState.maxPrice = budgetInput.value;
     clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => loadAndRenderListings(root), 180);
+    debounceTimer = setTimeout(() => syncBudgetControls({ triggerLoad: true }), 180);
   });
 
   root.querySelector('#filter-sort').addEventListener('change', (e) => {
@@ -385,10 +492,7 @@ export async function renderCatalogView(root, meta) {
   root.querySelectorAll('[data-budget]').forEach((chip) => {
     chip.addEventListener('click', () => {
       catalogState.maxPrice = chip.dataset.budget;
-      budgetInput.value = chip.dataset.budget;
-      root.querySelectorAll('[data-budget]').forEach((c) => c.classList.remove('active'));
-      chip.classList.add('active');
-      loadAndRenderListings(root);
+      syncBudgetControls({ triggerLoad: true });
     });
   });
 
@@ -616,6 +720,8 @@ function renderDishCard(item, isFav, index) {
   const isDemo = item.details?.isDemo;
   const subLabel = SUBCATEGORY_LABELS[item.subcategory] || 'Maquis';
   const delay = Math.min(index * 45, 270);
+  const userBudget = Number(catalogState.maxPrice || 0);
+  const remainingCash = userBudget > 0 ? userBudget - item.price_xof : null;
 
   return `
     <article class="card card-tilt" style="animation-delay:${delay}ms;">
@@ -645,6 +751,16 @@ function renderDishCard(item, isFav, index) {
         </div>
 
         <p class="card-desc">${escapeHtml(item.description || '')}</p>
+
+        ${
+          remainingCash !== null && remainingCash >= 0
+            ? `<div><span class="budget-savings-tag">${
+                remainingCash === 0
+                  ? 'Pile dans ton budget'
+                  : `Dans ton budget - il te reste ${formatXof(remainingCash)}`
+              }</span></div>`
+            : ''
+        }
 
         ${
           included
