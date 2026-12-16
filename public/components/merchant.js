@@ -36,13 +36,13 @@ export async function renderMerchantView(root, state) {
               <h1>${escapeHtml(merchant.business_name)}</h1>
               ${statusBadgeHtml(subscription.status)}
             </div>
-            <p>📍 ${escapeHtml(merchant.commune)}${merchant.landmark ? ` • ${escapeHtml(merchant.landmark)}` : ''} • WhatsApp ${escapeHtml(merchant.whatsapp_phone)}</p>
+            <p>${escapeHtml(merchant.commune)}${merchant.landmark ? ` — ${escapeHtml(merchant.landmark)}` : ''} • WhatsApp ${escapeHtml(merchant.whatsapp_phone)}</p>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button type="button" class="btn btn-lagoon" id="btn-confirm-all-fresh">
-              ✓ Confirmer tout dispo ce matin
+              Confirmer tout dispo ce matin
             </button>
-            <button type="button" class="btn btn-primary" id="btn-new-listing">
+            <button type="button" class="btn btn-accent" id="btn-new-listing">
               + Publier une offre
             </button>
           </div>
@@ -74,23 +74,23 @@ export async function renderMerchantView(root, state) {
         <div class="kpi-grid">
           <div class="kpi-card">
             <div class="kpi-label">Offres en ligne</div>
-            <div class="kpi-value">${stats.active_listings} <small style="font-size:14px; color:var(--text-muted);">/ ${subscription.plan.maxListings}</small></div>
+            <div class="kpi-value">${stats.active_listings} <small style="font-size:14px; color:var(--ink-muted);">/ ${subscription.plan.maxListings}</small></div>
             <div class="kpi-sub">Forfait ${escapeHtml(subscription.plan.name)}</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-label">Réservations en attente</div>
-            <div class="kpi-value" style="color:var(--primary);">${stats.pending_reservations}</div>
+            <div class="kpi-value" style="color:var(--accent);">${stats.pending_reservations}</div>
             <div class="kpi-sub">${formatXof(stats.pending_sales_xof)} à encaisser au retrait</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-label">Ventes confirmées</div>
-            <div class="kpi-value" style="color:var(--lagoon);">${formatXof(stats.confirmed_sales_xof)}</div>
+            <div class="kpi-value" style="color:var(--forest);">${formatXof(stats.confirmed_sales_xof)}</div>
             <div class="kpi-sub">${stats.picked_up_count} retrait(s) validé(s)</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-label">Échéance abonnement</div>
             <div class="kpi-value" style="font-size:19px;">${formatDate(subscription.current_period_end)}</div>
-            <div class="kpi-sub"><a href="#/abonnement" style="color:var(--primary); font-weight:700;">Gérer / Mobile Money →</a></div>
+            <div class="kpi-sub"><a href="#/abonnement" style="color:var(--accent); font-weight:700;">Gérer / Mobile Money →</a></div>
           </div>
         </div>
 
@@ -189,7 +189,7 @@ function renderMerchantListingsTab(container, listings, reload) {
                     </div>
                   </div>
                 </td>
-                <td>${l.category === 'repas' ? '🍽️ Repas' : '👟 Chaussures'}</td>
+                <td>${l.category === 'repas' ? 'Repas / Maquis' : 'Chaussures'}</td>
                 <td><strong>${formatXof(l.price_xof)}</strong></td>
                 <td>
                   ${
@@ -342,8 +342,8 @@ function openCreateListingModal(merchant, communes, onCreated) {
       <div class="field">
         <label for="nl-cat">Catégorie</label>
         <select id="nl-cat" class="select">
-          <option value="repas" ${defaultCat === 'repas' ? 'selected' : ''}>🍽️ Repas / Maquis</option>
-          <option value="chaussures" ${defaultCat === 'chaussures' ? 'selected' : ''}>👟 Chaussures</option>
+          <option value="repas" ${defaultCat === 'repas' ? 'selected' : ''}>Repas / Maquis</option>
+          <option value="chaussures" ${defaultCat === 'chaussures' ? 'selected' : ''}>Chaussures</option>
         </select>
       </div>
 
@@ -522,8 +522,8 @@ function renderMerchantAuthView(root, state) {
             <div class="field">
               <label for="reg-vertical">Activité principale</label>
               <select id="reg-vertical" class="select">
-                <option value="repas">🍽️ Maquis / Restaurant</option>
-                <option value="chaussures">👟 Boutique Chaussures</option>
+                <option value="repas">Maquis / Restaurant</option>
+                <option value="chaussures">Boutique Chaussures</option>
                 <option value="mixte">Les deux</option>
               </select>
             </div>

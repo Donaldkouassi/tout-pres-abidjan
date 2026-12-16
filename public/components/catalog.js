@@ -1,4 +1,15 @@
-import { api, escapeHtml, formatRelativeTime, formatXof, openModal, closeModal, showToast } from '../app.js';
+import {
+  ICONS,
+  api,
+  closeModal,
+  escapeHtml,
+  formatRelativeTime,
+  formatXof,
+  getFavorites,
+  openModal,
+  showToast,
+  toggleFavorite,
+} from '../app.js';
 
 const catalogState = {
   category: 'repas',
@@ -7,8 +18,10 @@ const catalogState = {
   maxPrice: '',
   size: '',
   sort: 'featured',
+  onlyFavorites: false,
+  selectedCardSize: {},
+  allCategoryItems: [],
   listings: [],
-  loading: false,
 };
 
 const REPAS_BUDGETS = [1500, 2000, 3000, 5000];
@@ -20,73 +33,102 @@ export async function renderCatalogView(root, meta) {
   const communes = meta?.communes || [];
   const isShoes = catalogState.category === 'chaussures';
 
+  // Fetch unfiltered category list once for live mosaic & commune counters
+  try {
+    const allRes = await api(`/api/listings?category=${encodeURIComponent(catalogState.category)}`);
+    catalogState.allCategoryItems = allRes.listings || [];
+  } catch {
+    catalogState.allCategoryItems = [];
+  }
+
+  const communeCounts = {};
+  for (const item of catalogState.allCategoryItems) {
+    communeCounts[item.commune] = (communeCounts[item.commune] || 0) + 1;
+  }
+
+  const mosaicItems = catalogState.allCategoryItems.slice(0, 3);
+  const favCount = getFavorites().length;
+
   root.innerHTML = `
-    <section class="hero">
+    <section class="market-header">
       <div class="container">
-        <div class="hero-top">
+        <div class="market-header-grid">
           <div>
-            <div class="hero-eyebrow">
-              <span class="pulse-dot" style="background: var(--lagoon)"></span>
-              Disponibilité confirmée aujourd’hui à Abidjan
+            <div class="market-kicker">
+              <span class="live-dot"></span>
+              Stock confirmé en direct à Abidjan
             </div>
             <h1>${
               isShoes
-                ? 'Trouve ta pointure en stock, sans te déplacer pour rien.'
-                : 'Ton plat du jour à Abidjan, selon ton quartier et ton budget.'
+                ? 'Chaussures disponibles à ta pointure, vérifiées en boutique.'
+                : 'Repas du jour à Abidjan, filtrés par commune et par budget.'
             }</h1>
-            <p class="hero-sub">
+            <p class="market-sub">
               ${
                 isShoes
-                  ? 'Filtre par pointure, commune et budget en F CFA. Réserve ta paire pour l’essayer en boutique avant qu’elle ne parte.'
-                  : 'Saisis ton envie (foutou banane sauce graine, garba, poisson braisé…), choisis ta commune et ton budget max, puis fais mettre ta portion de côté.'
+                  ? 'Comparez les paires réellement en stock aujourd’hui, cliquez sur votre pointure et réservez votre essayage avant de vous déplacer.'
+                  : 'Cherchez un plat précis (foutou banane sauce graine, garba, poisson braisé), comparez les maquis du quartier et mettez votre portion de côté.'
               }
             </p>
           </div>
-          <div class="hero-stats">
-            <div class="stat-pill">
-              <strong>${stats.repas_count ?? 0}</strong>
-              <span>Plats prêts</span>
-            </div>
-            <div class="stat-pill">
-              <strong>${stats.chaussures_count ?? 0}</strong>
-              <span>Modèles en stock</span>
-            </div>
-            <div class="stat-pill">
-              <strong>${stats.active_merchants ?? 0}</strong>
-              <span>Commerces vérifiés</span>
-            </div>
+
+          <div class="hero-mosaic" id="hero-mosaic">
+            ${mosaicItems
+              .map(
+                (m) => `
+              <button type="button" class="mosaic-tile" data-quickview-id="${m.id}" title="${escapeHtml(m.title)}">
+                <img src="${escapeHtml(m.image_url)}" alt="${escapeHtml(m.title)}" />
+                <div class="mosaic-caption">
+                  ${formatXof(m.price_xof)}
+                  <span>${escapeHtml(m.commune)}</span>
+                </div>
+              </button>
+            `
+              )
+              .join('')}
           </div>
         </div>
 
-        <div class="category-tabs" role="tablist">
-          <button type="button" class="cat-tab ${!isShoes ? 'active' : ''}" data-cat="repas" role="tab">
-            🍽️ Repas & Maquis
-          </button>
-          <button type="button" class="cat-tab ${isShoes ? 'active' : ''}" data-cat="chaussures" role="tab">
-            👟 Chaussures par pointure
-          </button>
-        </div>
+        <div class="search-bar-shell">
+          <div class="search-bar-top">
+            <div class="vertical-tabs" role="tablist">
+              <button type="button" class="cat-tab ${!isShoes ? 'active' : ''}" data-cat="repas" role="tab">
+                <span class="icon">${ICONS.dish}</span>
+                Repas & Maquis
+                <span class="tab-count">${stats.repas_count ?? 0}</span>
+              </button>
+              <button type="button" class="cat-tab ${isShoes ? 'active' : ''}" data-cat="chaussures" role="tab">
+                <span class="icon">${ICONS.shoe}</span>
+                Chaussures par pointure
+                <span class="tab-count">${stats.chaussures_count ?? 0}</span>
+              </button>
+            </div>
+            <div class="search-meta-stats">
+              <span>${stats.active_merchants ?? 0} commerces vérifiés</span>
+              <span>•</span>
+              <span>Gratuit pour les clients</span>
+            </div>
+          </div>
 
-        <div class="search-panel">
-          <div class="search-grid">
-            <div class="field">
-              <label for="filter-q">${isShoes ? 'Modèle ou style' : 'Quel plat veux-tu manger ?'}</label>
+          <div class="search-row">
+            <div class="search-cell">
+              <label for="filter-q">${isShoes ? 'Modèle, style ou boutique' : 'Plat recherché'}</label>
               <input
                 id="filter-q"
-                class="input"
+                class="search-inline-input"
                 type="search"
                 value="${escapeHtml(catalogState.q)}"
                 placeholder="${
                   isShoes
-                    ? 'Ex. mocassins noirs, sneakers, sandales…'
-                    : 'Ex. foutou banane sauce graine, garba, attiéké…'
+                    ? 'Mocassins cuir noir, sneakers, sandales…'
+                    : 'Foutou banane sauce graine, garba, attiéké…'
                 }"
               />
             </div>
 
-            <div class="field">
-              <label for="filter-commune">Commune / Quartier</label>
-              <select id="filter-commune" class="select">
+            <div class="search-cell">
+              <label for="filter-commune">Commune</label>
+              <select id="filter-commune" class="search-inline-select">
                 <option value="all">Tout Abidjan</option>
                 ${communes
                   .map(
@@ -97,22 +139,22 @@ export async function renderCatalogView(root, meta) {
               </select>
             </div>
 
-            <div class="field">
+            <div class="search-cell">
               <label for="filter-budget">Budget max (F CFA)</label>
               <input
                 id="filter-budget"
-                class="input"
+                class="search-inline-input"
                 type="number"
                 min="500"
                 step="500"
                 value="${escapeHtml(catalogState.maxPrice)}"
-                placeholder="${isShoes ? 'Ex. 25000' : 'Ex. 2000'}"
+                placeholder="${isShoes ? 'Ex. 25 000' : 'Ex. 2 000'}"
               />
             </div>
 
-            <div class="field">
-              <label for="filter-sort">Trier par</label>
-              <select id="filter-sort" class="select">
+            <div class="search-cell">
+              <label for="filter-sort">Trier</label>
+              <select id="filter-sort" class="search-inline-select">
                 <option value="featured" ${catalogState.sort === 'featured' ? 'selected' : ''}>Recommandés</option>
                 <option value="price_asc" ${catalogState.sort === 'price_asc' ? 'selected' : ''}>Prix croissant</option>
                 <option value="recent" ${catalogState.sort === 'recent' ? 'selected' : ''}>Confirmés récemment</option>
@@ -120,8 +162,8 @@ export async function renderCatalogView(root, meta) {
             </div>
           </div>
 
-          <div class="quick-filters">
-            <span class="quick-label">Budget rapide :</span>
+          <div class="filter-strip">
+            <span class="filter-strip-label">Budget</span>
             <button type="button" class="chip ${!catalogState.maxPrice ? 'active' : ''}" data-budget="">Tous</button>
             ${(isShoes ? CHAUSSURES_BUDGETS : REPAS_BUDGETS)
               .map(
@@ -129,59 +171,113 @@ export async function renderCatalogView(root, meta) {
                   `<button type="button" class="chip ${String(catalogState.maxPrice) === String(b) ? 'active' : ''}" data-budget="${b}">≤ ${b.toLocaleString('fr-FR')} F</button>`
               )
               .join('')}
-          </div>
 
-          ${
-            isShoes
-              ? `
-            <div class="quick-filters">
-              <span class="quick-label">Ma pointure :</span>
+            ${
+              isShoes
+                ? `
+              <span class="filter-strip-label" style="margin-left:10px;">Pointure</span>
               <button type="button" class="chip ${!catalogState.size ? 'active' : ''}" data-size="">Toutes</button>
               ${SHOE_SIZES.map(
                 (s) =>
                   `<button type="button" class="chip ${catalogState.size === s ? 'active' : ''}" data-size="${s}">${s}</button>`
               ).join('')}
-            </div>
-          `
-              : ''
-          }
+            `
+                : ''
+            }
+          </div>
         </div>
       </div>
     </section>
 
+    <div class="commune-bar">
+      <div class="container">
+        <div class="commune-bar-inner" id="commune-strip">
+          <button type="button" class="commune-btn ${catalogState.commune === 'all' ? 'active' : ''}" data-cstrip="all">
+            Tout Abidjan <span class="c-cnt">(${catalogState.allCategoryItems.length})</span>
+          </button>
+          ${communes
+            .map((c) => {
+              const cnt = communeCounts[c] || 0;
+              return `
+              <button type="button" class="commune-btn ${catalogState.commune === c ? 'active' : ''}" data-cstrip="${escapeHtml(c)}">
+                ${escapeHtml(c)}${cnt > 0 ? ` <span class="c-cnt">(${cnt})</span>` : ''}
+              </button>
+            `;
+            })
+            .join('')}
+        </div>
+      </div>
+    </div>
+
     <section class="container">
       <div class="results-header">
         <h2 id="results-title">Chargement des offres…</h2>
-        <div style="display:flex; gap:8px; align-items:center;">
-          <a href="#/marchand" class="btn btn-secondary btn-sm">Vous êtes un maquis ou une boutique ? Publiez ici</a>
+        <div class="results-actions">
+          <button type="button" class="btn ${catalogState.onlyFavorites ? 'btn-accent' : 'btn-secondary'} btn-sm" id="btn-toggle-favs">
+            <span class="icon">${catalogState.onlyFavorites ? ICONS.heartFilled : ICONS.heart}</span>
+            Favoris (<span id="fav-count-badge">${favCount}</span>)
+          </button>
+          <a href="#/marchand" class="btn btn-ghost btn-sm">Publier un maquis ou une boutique</a>
         </div>
       </div>
       <div id="listings-container" class="listings-grid"></div>
     </section>
   `;
 
-  // Bind category switch
+  // Mosaic quick-view clicks
+  root.querySelectorAll('#hero-mosaic [data-quickview-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const item = catalogState.allCategoryItems.find((l) => l.id === Number(btn.dataset.quickviewId));
+      if (item) openQuickViewModal(item, () => loadAndRenderListings(root));
+    });
+  });
+
+  // Vertical switch
   root.querySelectorAll('.cat-tab').forEach((btn) => {
     btn.addEventListener('click', () => {
       catalogState.category = btn.dataset.cat;
       catalogState.q = '';
       catalogState.maxPrice = '';
       catalogState.size = '';
+      catalogState.onlyFavorites = false;
       renderCatalogView(root, meta);
     });
   });
 
-  // Bind search inputs
+  // Commune quick strip
+  const communeSelect = root.querySelector('#filter-commune');
+  root.querySelectorAll('[data-cstrip]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      catalogState.commune = btn.dataset.cstrip;
+      communeSelect.value = catalogState.commune;
+      root.querySelectorAll('[data-cstrip]').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      loadAndRenderListings(root);
+    });
+  });
+
+  // Favorites filter toggle
+  root.querySelector('#btn-toggle-favs').addEventListener('click', () => {
+    catalogState.onlyFavorites = !catalogState.onlyFavorites;
+    const btn = root.querySelector('#btn-toggle-favs');
+    btn.className = `btn ${catalogState.onlyFavorites ? 'btn-accent' : 'btn-secondary'} btn-sm`;
+    loadAndRenderListings(root);
+  });
+
+  // Search inputs
   let debounceTimer;
   const qInput = root.querySelector('#filter-q');
   qInput.addEventListener('input', () => {
     catalogState.q = qInput.value;
     clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => loadAndRenderListings(root), 180);
+    debounceTimer = setTimeout(() => loadAndRenderListings(root), 160);
   });
 
-  root.querySelector('#filter-commune').addEventListener('change', (e) => {
+  communeSelect.addEventListener('change', (e) => {
     catalogState.commune = e.target.value;
+    root.querySelectorAll('[data-cstrip]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.cstrip === catalogState.commune);
+    });
     loadAndRenderListings(root);
   });
 
@@ -189,7 +285,7 @@ export async function renderCatalogView(root, meta) {
   budgetInput.addEventListener('input', () => {
     catalogState.maxPrice = budgetInput.value;
     clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => loadAndRenderListings(root), 200);
+    debounceTimer = setTimeout(() => loadAndRenderListings(root), 180);
   });
 
   root.querySelector('#filter-sort').addEventListener('change', (e) => {
@@ -234,20 +330,25 @@ async function loadAndRenderListings(root) {
 
   try {
     const data = await api(`/api/listings?${params.toString()}`);
-    catalogState.listings = data.listings || [];
+    let items = data.listings || [];
+    const favs = new Set(getFavorites());
+    if (catalogState.onlyFavorites) {
+      items = items.filter((l) => favs.has(l.id));
+    }
+    catalogState.listings = items;
 
-    const label = catalogState.category === 'chaussures' ? 'modèle(s) disponible(s)' : 'plat(s) disponible(s)';
-    titleEl.textContent = `${catalogState.listings.length} ${label}${
-      catalogState.commune !== 'all' ? ` à ${catalogState.commune}` : ' à Abidjan'
-    }`;
+    const label = catalogState.category === 'chaussures' ? 'modèle(s) en stock' : 'plat(s) disponible(s)';
+    titleEl.textContent = catalogState.onlyFavorites
+      ? `${items.length} favori(s) sauvegardé(s)`
+      : `${items.length} ${label}${catalogState.commune !== 'all' ? ` — ${catalogState.commune}` : ' à Abidjan'}`;
 
-    if (catalogState.listings.length === 0) {
+    if (items.length === 0) {
       container.className = '';
       container.innerHTML = `
         <div class="empty-state">
-          <h3>Aucune offre trouvée avec ces filtres</h3>
-          <p>Essayez d’élargir le budget ou de chercher dans tout Abidjan.</p>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-filters">Réinitialiser les filtres</button>
+          <h3 style="margin-top:0; color:var(--ink);">Aucun résultat pour ces critères</h3>
+          <p style="margin-bottom:14px;">Essayez une autre commune d’Abidjan ou augmentez légèrement le budget.</p>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-filters">Tout afficher</button>
         </div>
       `;
       container.querySelector('#btn-reset-filters')?.addEventListener('click', () => {
@@ -255,17 +356,58 @@ async function loadAndRenderListings(root) {
         catalogState.commune = 'all';
         catalogState.maxPrice = '';
         catalogState.size = '';
+        catalogState.onlyFavorites = false;
         root.querySelector('#filter-q').value = '';
         root.querySelector('#filter-commune').value = 'all';
         root.querySelector('#filter-budget').value = '';
+        root.querySelectorAll('[data-cstrip]').forEach((b) => b.classList.toggle('active', b.dataset.cstrip === 'all'));
         loadAndRenderListings(root);
       });
       return;
     }
 
     container.className = 'listings-grid';
-    container.innerHTML = catalogState.listings.map((item) => renderListingCard(item)).join('');
+    container.innerHTML = items.map((item) => renderListingCard(item, favs.has(item.id))).join('');
 
+    // Interactive favorite hearts
+    container.querySelectorAll('[data-fav-id]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const res = toggleFavorite(btn.dataset.favId);
+        btn.classList.toggle('active', res.added);
+        btn.innerHTML = res.added ? ICONS.heartFilled : ICONS.heart;
+        const badge = root.querySelector('#fav-count-badge');
+        if (badge) badge.textContent = String(res.count);
+        showToast(res.added ? 'Ajouté à vos favoris' : 'Retiré des favoris', 'info');
+        if (catalogState.onlyFavorites && !res.added) {
+          loadAndRenderListings(root);
+        }
+      });
+    });
+
+    // Interactive inline shoe size buttons
+    container.querySelectorAll('[data-pick-size]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = Number(btn.dataset.listingId);
+        const size = btn.dataset.pickSize;
+        catalogState.selectedCardSize[id] = size;
+        const card = btn.closest('.card');
+        card.querySelectorAll('[data-pick-size]').forEach((b) => b.classList.toggle('selected', b.dataset.pickSize === size));
+        const reserveBtn = card.querySelector('[data-reserve-id]');
+        if (reserveBtn) reserveBtn.textContent = `Réserver pointure ${size}`;
+      });
+    });
+
+    // Quick-view detail drawer on photo or title click
+    container.querySelectorAll('[data-quickview-id]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const listing = catalogState.listings.find((l) => l.id === Number(el.dataset.quickviewId));
+        if (listing) openQuickViewModal(listing, () => loadAndRenderListings(root));
+      });
+    });
+
+    // Direct reservation CTA
     container.querySelectorAll('[data-reserve-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const listing = catalogState.listings.find((l) => l.id === Number(btn.dataset.reserveId));
@@ -277,31 +419,41 @@ async function loadAndRenderListings(root) {
   }
 }
 
-function renderListingCard(item) {
+function renderListingCard(item, isFav) {
   const isShoes = item.category === 'chaussures';
   const freshLabel = formatRelativeTime(item.confirmed_at);
   const included = item.details?.included;
   const isDemo = item.details?.isDemo;
+  const pickedSize = catalogState.selectedCardSize[item.id] || catalogState.size || '';
 
   return `
     <article class="card">
-      <div class="card-media">
+      <div class="card-media" data-quickview-id="${item.id}">
         <img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.title)}" loading="lazy" />
-        <div class="card-badges">
-          <span class="badge badge-fresh">
-            <span class="pulse-dot"></span>
+        <div class="card-overlay-top">
+          <span class="fresh-tag">
+            <span class="live-dot" style="width:6px;height:6px;box-shadow:none;"></span>
             Confirmé ${escapeHtml(freshLabel)}
           </span>
-          <div style="display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end;">
-            ${item.merchant.featured ? '<span class="badge badge-pro">★ Pro</span>' : ''}
-            ${isDemo ? '<span class="badge badge-demo">Exemple</span>' : ''}
-          </div>
+          <button type="button" class="fav-btn ${isFav ? 'active' : ''}" data-fav-id="${item.id}" aria-label="Sauvegarder en favori">
+            ${isFav ? ICONS.heartFilled : ICONS.heart}
+          </button>
         </div>
+        ${
+          item.merchant.featured || isDemo
+            ? `
+          <div class="card-overlay-bottom">
+            ${item.merchant.featured ? '<span class="overlay-chip overlay-pro">Vérifié Pro</span>' : ''}
+            ${isDemo ? '<span class="overlay-chip overlay-demo">Exemple</span>' : ''}
+          </div>
+        `
+            : ''
+        }
       </div>
 
       <div class="card-body">
-        <div class="card-title-row">
-          <h3 class="card-title">${escapeHtml(item.title)}</h3>
+        <div class="card-head">
+          <h3 class="card-title" data-quickview-id="${item.id}">${escapeHtml(item.title)}</h3>
           <span class="price-tag">${formatXof(item.price_xof)}</span>
         </div>
 
@@ -309,7 +461,7 @@ function renderListingCard(item) {
 
         ${
           included
-            ? `<div><span class="badge badge-soft-green">✓ ${escapeHtml(included)}</span></div>`
+            ? `<div class="card-include"><span class="icon">${ICONS.check}</span> ${escapeHtml(included)}</div>`
             : ''
         }
 
@@ -317,16 +469,16 @@ function renderListingCard(item) {
           isShoes
             ? `
           <div>
-            <div style="font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:5px;">
-              Pointures en stock maintenant :
+            <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:var(--ink-muted); margin-bottom:6px;">
+              Cliquez votre pointure
             </div>
-            <div class="sizes-list">
+            <div class="sizes-picker">
               ${item.available_sizes
                 .map(
                   (s) =>
-                    `<span class="size-pill ${catalogState.size === s.size ? 'highlight' : ''}">
-                      ${escapeHtml(s.size)} <small style="opacity:0.75">(${s.qty})</small>
-                    </span>`
+                    `<button type="button" class="size-btn ${pickedSize === s.size ? 'selected' : ''}" data-listing-id="${item.id}" data-pick-size="${escapeHtml(s.size)}">
+                      ${escapeHtml(s.size)}<small>(${s.qty})</small>
+                    </button>`
                 )
                 .join('')}
             </div>
@@ -338,33 +490,35 @@ function renderListingCard(item) {
         <div class="card-meta">
           <div class="card-meta-row">
             <strong>${escapeHtml(item.merchant.business_name)}</strong>
-            <span style="color:var(--lagoon); font-weight:700;">${
+            <span class="stock-text">${
               isShoes ? `${item.stock_total} paire(s)` : `${item.stock_total} portion(s)`
             }</span>
           </div>
-          <div style="color:var(--text-muted); font-size:12.5px;">
-            📍 ${escapeHtml(item.commune)}${item.landmark ? ` • ${escapeHtml(item.landmark)}` : ''}
+          <div class="meta-line">
+            <span class="icon">${ICONS.pin}</span>
+            <span>${escapeHtml(item.commune)}${item.landmark ? ` — ${escapeHtml(item.landmark)}` : ''}</span>
           </div>
-          <div style="color:var(--text-muted); font-size:12.5px;">
-            🕒 Retrait jusqu’à <strong>${escapeHtml(item.pickup_until)}</strong>
-            ${item.details?.holdDuration ? ` • ${escapeHtml(item.details.holdDuration)}` : ''}
+          <div class="meta-line">
+            <span class="icon">${ICONS.clock}</span>
+            <span>Retrait jusqu’à <strong>${escapeHtml(item.pickup_until)}</strong></span>
           </div>
         </div>
 
         <div class="card-footer">
           <button type="button" class="btn btn-primary" style="flex:1;" data-reserve-id="${item.id}">
-            ${isShoes ? 'Réserver ma pointure' : 'Mettre ma portion de côté'}
+            ${isShoes ? (pickedSize ? `Réserver pointure ${escapeHtml(pickedSize)}` : 'Réserver pour essayer') : 'Réserver ma portion'}
           </button>
           <a
             href="https://wa.me/?text=${encodeURIComponent(
-              `Regarde sur Tout Près Abidjan : ${item.title} à ${formatXof(item.price_xof)} (${item.commune}) chez ${item.merchant.business_name} 👉 ${window.location.origin}`
+              `${item.title} à ${formatXof(item.price_xof)} (${item.commune} — ${item.merchant.business_name}) sur Tout Près Abidjan : ${window.location.origin}`
             )}"
             target="_blank"
             rel="noopener"
             class="btn btn-secondary btn-sm"
             title="Partager sur WhatsApp"
+            aria-label="Partager sur WhatsApp"
           >
-            Partager
+            <span class="icon">${ICONS.share}</span>
           </a>
         </div>
       </div>
@@ -372,21 +526,92 @@ function renderListingCard(item) {
   `;
 }
 
-function openReservationModal(listing, onSuccess) {
-  const isShoes = listing.category === 'chaussures';
-  const defaultSize = catalogState.size && listing.sizes?.[catalogState.size]
-    ? catalogState.size
-    : listing.available_sizes?.[0]?.size || '';
+function openQuickViewModal(item, onSuccess) {
+  const isShoes = item.category === 'chaussures';
+  const mapsQuery = encodeURIComponent(`${item.merchant.business_name} ${item.landmark || ''} ${item.commune} Abidjan Côte d'Ivoire`);
+  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${mapsQuery}`;
 
   openModal(
-    isShoes ? 'Réserver cette paire pour essayage' : 'Réserver votre portion',
+    item.title,
     `
-    <div style="display:flex; gap:12px; align-items:center; padding:12px; background:var(--surface-alt); border-radius:12px; margin-bottom:16px;">
-      <img src="${escapeHtml(listing.image_url)}" alt="" style="width:68px; height:56px; border-radius:8px; object-fit:cover;" />
+    <img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.title)}" class="quickview-img" />
+
+    <div style="display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:10px;">
       <div>
-        <div style="font-weight:800;">${escapeHtml(listing.title)}</div>
-        <div style="font-size:13px; color:var(--text-muted);">${escapeHtml(listing.merchant.business_name)} • ${escapeHtml(listing.commune)}</div>
-        <div style="font-weight:800; color:var(--primary);">${formatXof(listing.price_xof)}</div>
+        <strong style="font-size:15px;">${escapeHtml(item.merchant.business_name)}</strong>
+        <div style="font-size:13px; color:var(--ink-muted);">${escapeHtml(item.commune)}${item.landmark ? ` — ${escapeHtml(item.landmark)}` : ''}</div>
+      </div>
+      <strong style="font-size:20px; color:var(--accent); white-space:nowrap;">${formatXof(item.price_xof)}</strong>
+    </div>
+
+    <p style="font-size:14px; color:var(--ink-secondary); margin:0 0 14px;">${escapeHtml(item.description || '')}</p>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:12px; background:var(--bg-subtle); border:1px solid var(--border); border-radius:6px; margin-bottom:14px; font-size:13px;">
+      <div><span style="color:var(--ink-muted); display:block; font-size:11px; text-transform:uppercase; font-weight:700;">Disponibilité</span><strong>Confirmé ${escapeHtml(formatRelativeTime(item.confirmed_at))}</strong></div>
+      <div><span style="color:var(--ink-muted); display:block; font-size:11px; text-transform:uppercase; font-weight:700;">Retrait sur place</span><strong>Jusqu’à ${escapeHtml(item.pickup_until)}</strong></div>
+      ${item.details?.included ? `<div style="grid-column:1/-1;"><span style="color:var(--ink-muted); display:block; font-size:11px; text-transform:uppercase; font-weight:700;">Inclus</span><strong>${escapeHtml(item.details.included)}</strong></div>` : ''}
+    </div>
+
+    ${
+      isShoes
+        ? `
+      <div style="margin-bottom:16px;">
+        <div style="font-size:11.5px; font-weight:700; text-transform:uppercase; color:var(--ink-muted); margin-bottom:6px;">Pointures disponibles</div>
+        <div class="sizes-picker">
+          ${item.available_sizes
+            .map(
+              (s) =>
+                `<button type="button" class="size-btn ${(catalogState.selectedCardSize[item.id] || catalogState.size) === s.size ? 'selected' : ''}" data-qv-size="${escapeHtml(s.size)}">
+                  ${escapeHtml(s.size)}<small>(${s.qty})</small>
+                </button>`
+            )
+            .join('')}
+        </div>
+      </div>
+    `
+        : ''
+    }
+
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button type="button" class="btn btn-accent btn-lg" style="flex:1;" id="btn-qv-reserve">
+        ${isShoes ? 'Réserver cette paire' : 'Réserver ma portion'}
+      </button>
+      <a href="${mapsUrl}" target="_blank" rel="noopener" class="btn btn-secondary">
+        <span class="icon">${ICONS.map}</span> Itinéraire Maps
+      </a>
+    </div>
+  `
+  );
+
+  document.querySelectorAll('[data-qv-size]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      catalogState.selectedCardSize[item.id] = btn.dataset.qvSize;
+      document.querySelectorAll('[data-qv-size]').forEach((b) => b.classList.toggle('selected', b.dataset.qvSize === btn.dataset.qvSize));
+    });
+  });
+
+  document.querySelector('#btn-qv-reserve')?.addEventListener('click', () => {
+    openReservationModal(item, onSuccess);
+  });
+}
+
+function openReservationModal(listing, onSuccess) {
+  const isShoes = listing.category === 'chaussures';
+  const preferredSize = catalogState.selectedCardSize[listing.id] || catalogState.size;
+  const defaultSize =
+    preferredSize && listing.sizes?.[preferredSize]
+      ? preferredSize
+      : listing.available_sizes?.[0]?.size || '';
+
+  openModal(
+    isShoes ? 'Réserver votre essayage en boutique' : 'Réserver votre portion',
+    `
+    <div style="display:flex; gap:12px; align-items:center; padding:12px; background:var(--bg-subtle); border:1px solid var(--border); border-radius:6px; margin-bottom:16px;">
+      <img src="${escapeHtml(listing.image_url)}" alt="" style="width:66px; height:52px; border-radius:4px; object-fit:cover;" />
+      <div>
+        <div style="font-weight:700; font-size:14.5px;">${escapeHtml(listing.title)}</div>
+        <div style="font-size:12.5px; color:var(--ink-muted);">${escapeHtml(listing.merchant.business_name)} • ${escapeHtml(listing.commune)}</div>
+        <div style="font-weight:800; color:var(--accent); font-size:14px;">${formatXof(listing.price_xof)}</div>
       </div>
     </div>
 
@@ -434,16 +659,16 @@ function openReservationModal(listing, onSuccess) {
       <div class="field form-full">
         <label for="res-note">Note au commerçant (optionnel)</label>
         <input id="res-note" class="input" type="text" placeholder="${
-          isShoes ? 'Ex. Je passe essayer après le travail' : 'Ex. Peu de piment, bien chaud SVP'
+          isShoes ? 'Ex. Je passe essayer après le bureau' : 'Ex. Peu de piment, bien chaud SVP'
         }" />
       </div>
 
-      <div class="form-full" style="display:flex; justify-content:space-between; align-items:center; padding-top:6px;">
+      <div class="form-full" style="display:flex; justify-content:space-between; align-items:center; padding-top:8px; border-top:1px solid var(--border);">
         <div>
-          <span style="font-size:12px; color:var(--text-muted); display:block;">Paiement sur place au retrait</span>
-          <strong id="res-total" style="font-size:18px; color:var(--primary);">${formatXof(listing.price_xof)}</strong>
+          <span style="font-size:11.5px; color:var(--ink-muted); display:block;">À régler sur place au retrait</span>
+          <strong id="res-total" style="font-size:18px; color:var(--ink);">${formatXof(listing.price_xof)}</strong>
         </div>
-        <button type="submit" class="btn btn-primary btn-lg" id="btn-confirm-res">Confirmer la réservation</button>
+        <button type="submit" class="btn btn-accent btn-lg" id="btn-confirm-res">Confirmer la réservation</button>
       </div>
     </form>
   `
@@ -462,7 +687,7 @@ function openReservationModal(listing, onSuccess) {
     e.preventDefault();
     const submitBtn = document.querySelector('#btn-confirm-res');
     submitBtn.disabled = true;
-    submitBtn.textContent = 'Réservation en cours…';
+    submitBtn.textContent = 'Confirmation…';
 
     try {
       const payload = {
@@ -478,29 +703,34 @@ function openReservationModal(listing, onSuccess) {
       showToast('Réservation confirmée !', 'success');
       if (onSuccess) onSuccess();
 
+      const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${result.merchant_name} ${result.landmark || ''} ${result.commune} Abidjan`)}`;
+
       openModal(
-        'C’est réservé !',
+        'Réservation enregistrée',
         `
-        <p style="margin-top:0; color:var(--text-muted);">
-          Votre ${isShoes ? 'paire' : 'portion'} est bloquée chez <strong>${escapeHtml(result.merchant_name)}</strong> (${escapeHtml(result.commune)}).
+        <p style="margin-top:0; color:var(--ink-secondary); font-size:14px;">
+          Votre ${isShoes ? 'paire' : 'portion'} est réservée chez <strong>${escapeHtml(result.merchant_name)}</strong> (${escapeHtml(result.commune)}).
         </p>
 
         <div class="pickup-code-box">
-          <span style="font-size:12px; font-weight:700; text-transform:uppercase; color:var(--lagoon);">Code de retrait à présenter</span>
+          <span style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--forest);">Code de retrait à présenter</span>
           <strong>${escapeHtml(result.reservation.pickup_code)}</strong>
-          <span style="font-size:13px; color:var(--text-muted);">Montant à régler sur place : ${formatXof(result.reservation.total_xof)}</span>
+          <span style="font-size:13px; color:var(--ink-secondary);">Montant à régler sur place : ${formatXof(result.reservation.total_xof)}</span>
         </div>
 
-        <div style="font-size:13.5px; background:var(--surface-alt); padding:12px; border-radius:10px; margin-bottom:16px;">
-          📍 <strong>${escapeHtml(result.commune)}</strong>${result.landmark ? ` — ${escapeHtml(result.landmark)}` : ''}<br/>
-          🕒 Passage prévu : <strong>${escapeHtml(result.reservation.pickup_time)}</strong>
+        <div style="font-size:13px; background:var(--bg-subtle); border:1px solid var(--border); padding:12px; border-radius:6px; margin-bottom:16px;">
+          <strong>${escapeHtml(result.commune)}</strong>${result.landmark ? ` — ${escapeHtml(result.landmark)}` : ''}<br/>
+          Passage prévu : <strong>${escapeHtml(result.reservation.pickup_time)}</strong>
         </div>
 
-        <div style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; flex-direction:column; gap:8px;">
           <a href="${escapeHtml(result.whatsapp_url)}" target="_blank" rel="noopener" class="btn btn-whatsapp btn-lg btn-block">
-            Envoyer la confirmation sur WhatsApp
+            Confirmer mon passage sur WhatsApp
           </a>
-          <button type="button" class="btn btn-secondary btn-block" id="btn-done-res">Fermer</button>
+          <a href="${mapsUrl}" target="_blank" rel="noopener" class="btn btn-secondary btn-block">
+            Ouvrir l’itinéraire sur Google Maps
+          </a>
+          <button type="button" class="btn btn-ghost btn-block" id="btn-done-res">Fermer</button>
         </div>
       `
       );

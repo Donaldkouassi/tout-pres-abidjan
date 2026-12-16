@@ -66,12 +66,12 @@ export async function renderAdminView(root, state) {
         <div class="kpi-grid">
           <div class="kpi-card">
             <div class="kpi-label">MRR Actif</div>
-            <div class="kpi-value" style="color:var(--lagoon);">${formatXof(kpis.mrr_xof)}</div>
+            <div class="kpi-value" style="color:var(--forest);">${formatXof(kpis.mrr_xof)}</div>
             <div class="kpi-sub">${kpis.active} abonné(s) payant(s) actif(s)</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-label">Encaissé Mobile Money</div>
-            <div class="kpi-value" style="color:var(--primary);">${formatXof(kpis.total_collected_xof)}</div>
+            <div class="kpi-value" style="color:var(--accent);">${formatXof(kpis.total_collected_xof)}</div>
             <div class="kpi-sub">${payments.filter((p) => p.status === 'paid').length} paiement(s) vérifié(s)</div>
           </div>
           <div class="kpi-card">
@@ -89,8 +89,8 @@ export async function renderAdminView(root, state) {
         ${
           pendingPayments.length > 0
             ? `
-          <div class="panel" style="border:2px solid var(--primary); background:#FFFBF7;">
-            <h3 style="color:var(--primary);">🔔 Paiements Wave / Orange Money en attente de ta validation (07 78 63 98 67)</h3>
+          <div class="panel" style="border:2px solid var(--accent); background:var(--accent-tint);">
+            <h3 style="color:var(--accent);">Paiements Wave / Orange Money en attente de validation (07 78 63 98 67)</h3>
             <p style="font-size:13.5px; color:var(--text-muted); margin-top:-6px;">
               Vérifie le SMS / notification Wave sur ton téléphone <strong>07 78 63 98 67</strong> puis clique sur « Valider » pour activer l’abonnement instantanément.
             </p>
@@ -266,7 +266,7 @@ export async function renderAdminView(root, state) {
                     <td>${escapeHtml(p.business_name)} (${escapeHtml(p.commune)})</td>
                     <td>${escapeHtml(p.operator)}</td>
                     <td><strong>${formatXof(p.amount_xof)}</strong></td>
-                    <td>${statusBadgeHtml(p.status)} ${p.webhook_verified ? '🔒' : ''}</td>
+                    <td>${statusBadgeHtml(p.status)}</td>
                     <td>${formatDate(p.paid_at || p.created_at)}</td>
                   </tr>
                 `

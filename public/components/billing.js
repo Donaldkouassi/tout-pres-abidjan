@@ -63,7 +63,7 @@ export async function renderBillingView(root, state) {
               ${
                 sub.status === 'past_due'
                   ? `<div style="color:var(--danger); font-weight:700; font-size:13.5px; margin-top:4px;">
-                      ⚠️ Période de grâce active (${sub.grace_days_remaining} jour(s) avant suspension automatique).
+                      Période de grâce active (${sub.grace_days_remaining} jour(s) avant suspension automatique).
                      </div>`
                   : ''
               }
@@ -175,7 +175,7 @@ export async function renderBillingView(root, state) {
                       <td>${escapeHtml(p.operator)}</td>
                       <td>${escapeHtml(p.phone_number)}</td>
                       <td><strong>${formatXof(p.amount_xof)}</strong></td>
-                      <td>${statusBadgeHtml(p.status)} ${p.webhook_verified ? '<span title="Webhook HMAC vérifié" style="color:var(--lagoon); font-size:12px;">🔒</span>' : ''}</td>
+                      <td>${statusBadgeHtml(p.status)} ${p.webhook_verified ? '<span title="Vérifié" style="color:var(--forest); font-size:11px; font-weight:700;">VERIFIE</span>' : ''}</td>
                       <td>${formatDate(p.paid_at || p.created_at)}</td>
                     </tr>
                   `

@@ -3,9 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tout Près Abidjan — Repas de quartier & Chaussures à ta pointure</title>
+  <title>Tout Près Abidjan — Repas de quartier & Chaussures en stock</title>
   <meta name="description" content="Trouvez et réservez votre plat du jour en maquis ou vos chaussures disponibles à votre pointure à Abidjan selon votre quartier et votre budget en F CFA." />
-  <meta name="theme-color" content="#D9531E" />
+  <meta name="theme-color" content="#141413" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
@@ -17,19 +20,20 @@
           <span class="brand-mark" aria-hidden="true">TP</span>
           <span class="brand-text">
             <strong>Tout Près</strong>
-            <small>Abidjan • CI</small>
+            <small>ABIDJAN</small>
           </span>
         </a>
 
         <nav class="main-nav" id="main-nav" aria-label="Navigation principale">
-          <a href="#/" class="nav-link" data-route="catalog">Découvrir</a>
+          <a href="#/" class="nav-link" data-route="catalog">Explorer</a>
           <a href="#/marchand" class="nav-link" data-route="merchant">Espace Commerçant</a>
           <a href="#/abonnement" class="nav-link" data-route="billing">Tarifs Mobile Money</a>
         </nav>
 
         <div class="topbar-actions" id="topbar-actions">
           <button type="button" class="btn btn-ghost btn-sm" id="btn-lookup-code">
-            Suivre un code
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h6M7 16h4"/></svg>
+            Code retrait
           </button>
           <div id="auth-pill"></div>
         </div>
@@ -40,21 +44,21 @@
 
     <footer class="footer">
       <div class="container footer-inner">
-        <div>
-          <strong>Tout Près Abidjan</strong> — Repas du jour en maquis & Chaussures disponibles à ta pointure.
-          <div class="footer-sub">Paiements commerçants sécurisés via Wave, Orange Money, MTN MoMo & Moov Money (XOF).</div>
+        <div class="footer-brand">
+          <strong>Tout Près Abidjan</strong>
+          <div class="footer-sub">Disponibilité vérifiée en maquis & boutiques de chaussures — Paiements Wave, Orange Money, MTN MoMo & Moov Money.</div>
         </div>
         <div class="footer-links">
-          <a href="#/">Rechercher</a>
+          <a href="#/">Explorer</a>
           <a href="#/marchand">Devenir commerçant</a>
           <a href="#/abonnement">Tarifs F CFA</a>
-          <a href="#/admin" style="opacity:0.65;">Admin</a>
+          <a href="#/admin" class="footer-admin-link">Admin</a>
         </div>
       </div>
     </footer>
   </div>
 
-  <!-- Global modal container -->
+  <!-- Global modal / drawer container -->
   <div id="modal-root" class="modal-backdrop hidden" role="dialog" aria-modal="true"></div>
 
   <!-- Toast notifications -->

@@ -3,11 +3,50 @@ import { renderMerchantView } from './components/merchant.js';
 import { renderBillingView, renderPublicRenewalView } from './components/billing.js';
 import { renderAdminView } from './components/admin.js';
 
+const FAV_STORAGE_KEY = 'toutpres_abidjan_favorites_v1';
+
 const appState = {
   meta: null,
   user: null,
   subscription: null,
 };
+
+export const ICONS = {
+  pin: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-6-5.4-6-10a6 6 0 1 1 12 0c0 4.6-6 10-6 10Z"/><circle cx="12" cy="11" r="2.2"/></svg>`,
+  clock: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`,
+  check: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>`,
+  heart: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20.5 4.8 13.6a4.7 4.7 0 0 1 6.7-6.6L12 7.6l.5-.6a4.7 4.7 0 0 1 6.7 6.6L12 20.5Z"/></svg>`,
+  heartFilled: `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 20.5 4.8 13.6a4.7 4.7 0 0 1 6.7-6.6L12 7.6l.5-.6a4.7 4.7 0 0 1 6.7 6.6L12 20.5Z"/></svg>`,
+  share: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.3 10.9 15.7 6.1M8.3 13.1l7.4 4.8"/></svg>`,
+  dish: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 15h18"/><path d="M5 15a7 7 0 0 1 14 0"/><path d="M12 6v2M2 18h20"/></svg>`,
+  shoe: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 16v-5l4-2 3 3h5l5 2v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>`,
+  map: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6Z"/><path d="M9 4v14M15 6v14"/></svg>`,
+};
+
+export function getFavorites() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(FAV_STORAGE_KEY) || '[]');
+    return Array.isArray(arr) ? arr.map(Number) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function toggleFavorite(listingId) {
+  const id = Number(listingId);
+  const favs = new Set(getFavorites());
+  let added = false;
+  if (favs.has(id)) {
+    favs.delete(id);
+  } else {
+    favs.add(id);
+    added = true;
+  }
+  try {
+    localStorage.setItem(FAV_STORAGE_KEY, JSON.stringify([...favs]));
+  } catch {}
+  return { added, count: favs.size };
+}
 
 export async function api(url, { method = 'GET', body } = {}) {
   const opts = {
@@ -80,7 +119,7 @@ export function showToast(message, type = 'info') {
   el.className = `toast ${type}`;
   el.textContent = message;
   root.appendChild(el);
-  setTimeout(() => el.remove(), 4000);
+  setTimeout(() => el.remove(), 3800);
 }
 
 export function openModal(title, bodyHtml) {
@@ -118,7 +157,7 @@ function renderAuthPill() {
   slot.innerHTML = `
     <span class="user-chip">
       <span>${escapeHtml(label)}</span>
-      <button type="button" class="btn btn-ghost btn-sm" id="btn-logout" style="padding:3px 8px;">Quitter</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="btn-logout" style="padding:3px 8px; border:none;">Quitter</button>
     </span>
   `;
   slot.querySelector('#btn-logout')?.addEventListener('click', async () => {
@@ -136,8 +175,8 @@ function openLookupModal() {
       <input id="lookup-input" class="input" type="text" placeholder="Ex. TP-4821" required />
       <button type="submit" class="btn btn-primary">Vérifier</button>
     </form>
-    <div id="lookup-result" style="font-size:14px; color:var(--text-muted);">
-      Entrez le code reçu après votre réservation (ex. <strong>TP-4821</strong> ou <strong>TP-7712</strong>).
+    <div id="lookup-result" style="font-size:13.5px; color:var(--ink-muted);">
+      Entrez le code de retrait reçu après votre réservation (ex. <strong>TP-4821</strong>).
     </div>
   `
   );
@@ -149,14 +188,14 @@ function openLookupModal() {
     try {
       const { reservation: r } = await api(`/api/reservations/lookup?code=${encodeURIComponent(code)}`);
       out.innerHTML = `
-        <div style="background:var(--surface-alt); padding:14px; border-radius:12px; color:var(--text);">
+        <div style="background:var(--bg-subtle); border:1px solid var(--border); padding:14px; border-radius:6px; color:var(--ink);">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <strong style="font-size:17px;">${escapeHtml(r.pickup_code)}</strong>
+            <strong style="font-size:16px;">${escapeHtml(r.pickup_code)}</strong>
             ${statusBadgeHtml(r.status)}
           </div>
           <div><strong>${escapeHtml(r.listing_title)}</strong></div>
-          <div style="font-size:13px; color:var(--text-muted); margin-top:4px;">
-            Chez ${escapeHtml(r.business_name)} (${escapeHtml(r.commune)}${r.landmark ? ` • ${escapeHtml(r.landmark)}` : ''})<br/>
+          <div style="font-size:13px; color:var(--ink-muted); margin-top:4px;">
+            ${escapeHtml(r.business_name)} (${escapeHtml(r.commune)}${r.landmark ? ` — ${escapeHtml(r.landmark)}` : ''})<br/>
             Quantité : ${r.quantity}${r.selected_size ? ` • Pointure ${escapeHtml(r.selected_size)}` : ''} • Total : <strong>${formatXof(r.total_xof)}</strong><br/>
             Passage prévu : ${escapeHtml(r.pickup_time)}
           </div>
