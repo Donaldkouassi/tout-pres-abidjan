@@ -45,7 +45,7 @@ export const CONFIG = {
   webhookSecret: process.env.WEBHOOK_SECRET || 'tout-pres-abidjan-dev-webhook-secret-2026',
   paymentMode: (process.env.PAYMENT_MODE || 'direct').toLowerCase(),
   directPayment: {
-    ownerName: process.env.DIRECT_OWNER_NAME || 'Donald — Tout Près Côte d’Ivoire',
+    ownerName: process.env.DIRECT_OWNER_NAME || 'Donald - Tout Près Côte d’Ivoire',
     waveNumber: process.env.DIRECT_WAVE_NUMBER || '07 78 63 98 67',
     orangeNumber: process.env.DIRECT_ORANGE_NUMBER || '07 78 63 98 67',
     whatsappNumber: process.env.DIRECT_WHATSAPP_NUMBER || '+2250778639867',

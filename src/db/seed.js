@@ -49,7 +49,7 @@ export function seedDatabase(db) {
       'admin@toutpres.ci',
       '+2250778639867',
       hashPassword('AdminAbidjan2026!'),
-      'Donald — Fondateur Tout Près',
+      'Donald - Fondateur Tout Près',
       'admin'
     );
 

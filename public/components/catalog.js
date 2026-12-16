@@ -84,7 +84,7 @@ export async function renderCatalogView(root, meta) {
             <h1>${
               isShoes
                 ? 'Chaussures disponibles à ta pointure, à Abidjan et dans tout le pays.'
-                : 'Ton plat du jour partout en Côte d’Ivoire — même en voyage.'
+                : 'Ton plat du jour partout en Côte d’Ivoire - même en voyage.'
             }</h1>
             <p class="market-sub">
               ${
@@ -357,7 +357,7 @@ async function loadAndRenderListings(root) {
     const label = catalogState.category === 'chaussures' ? 'modèle(s) en stock' : 'plat(s) disponible(s)';
     titleEl.textContent = catalogState.onlyFavorites
       ? `${items.length} favori(s) sauvegardé(s)`
-      : `${items.length} ${label}${catalogState.commune !== 'all' ? ` — ${catalogState.commune}` : ' en Côte d’Ivoire'}`;
+      : `${items.length} ${label}${catalogState.commune !== 'all' ? ` - ${catalogState.commune}` : ' en Côte d’Ivoire'}`;
 
     if (items.length === 0) {
       container.className = '';
@@ -516,7 +516,7 @@ function renderListingCard(item, isFav) {
           </div>
           <div class="meta-line">
             <span class="icon">${ICONS.pin}</span>
-            <span>${escapeHtml(item.commune)}${item.landmark ? ` — ${escapeHtml(item.landmark)}` : ''}</span>
+            <span>${escapeHtml(item.commune)}${item.landmark ? ` - ${escapeHtml(item.landmark)}` : ''}</span>
           </div>
           <div class="meta-line">
             <span class="icon">${ICONS.clock}</span>
@@ -530,7 +530,7 @@ function renderListingCard(item, isFav) {
           </button>
           <a
             href="https://wa.me/?text=${encodeURIComponent(
-              `${item.title} à ${formatXof(item.price_xof)} (${item.commune} — ${item.merchant.business_name}) sur Tout Près Côte d’Ivoire : ${window.location.origin}`
+              `${item.title} à ${formatXof(item.price_xof)} (${item.commune} - ${item.merchant.business_name}) sur Tout Près Côte d’Ivoire : ${window.location.origin}`
             )}"
             target="_blank"
             rel="noopener"
@@ -559,7 +559,7 @@ function openQuickViewModal(item, onSuccess) {
     <div style="display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:10px;">
       <div>
         <strong style="font-size:15px;">${escapeHtml(item.merchant.business_name)}</strong>
-        <div style="font-size:13px; color:var(--ink-muted);">${escapeHtml(item.commune)}${item.landmark ? ` — ${escapeHtml(item.landmark)}` : ''}</div>
+        <div style="font-size:13px; color:var(--ink-muted);">${escapeHtml(item.commune)}${item.landmark ? ` - ${escapeHtml(item.landmark)}` : ''}</div>
       </div>
       <strong style="font-size:20px; color:var(--accent); white-space:nowrap;">${formatXof(item.price_xof)}</strong>
     </div>
@@ -739,7 +739,7 @@ function openReservationModal(listing, onSuccess) {
         </div>
 
         <div style="font-size:13px; background:var(--bg-subtle); border:1px solid var(--border); padding:12px; border-radius:6px; margin-bottom:16px;">
-          <strong>${escapeHtml(result.commune)}</strong>${result.landmark ? ` — ${escapeHtml(result.landmark)}` : ''}<br/>
+          <strong>${escapeHtml(result.commune)}</strong>${result.landmark ? ` - ${escapeHtml(result.landmark)}` : ''}<br/>
           Passage prévu : <strong>${escapeHtml(result.reservation.pickup_time)}</strong>
         </div>
 

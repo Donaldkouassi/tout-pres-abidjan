@@ -51,7 +51,7 @@ function enrichSubscription(sub) {
 function buildRenewalMessage(sub, plan, renewalUrl, daysRemaining) {
   const basePlan = plan.priceXof > 0 ? plan : SUBSCRIPTION_PLANS.starter_monthly;
   if (sub.status === 'past_due' || sub.status === 'suspended') {
-    return `Bonjour ${sub.business_name} 👋\n\nVotre abonnement Tout Près Côte d’Ivoire (${basePlan.name} — ${formatXof(basePlan.priceXof)}) est arrivé à échéance.\n\nRenouvelez en 10 secondes via Wave, Orange Money, MTN MoMo ou Moov Money pour garder vos offres visibles :\n${renewalUrl}`;
+    return `Bonjour ${sub.business_name} 👋\n\nVotre abonnement Tout Près Côte d’Ivoire (${basePlan.name} - ${formatXof(basePlan.priceXof)}) est arrivé à échéance.\n\nRenouvelez en 10 secondes via Wave, Orange Money, MTN MoMo ou Moov Money pour garder vos offres visibles :\n${renewalUrl}`;
   }
   return `Bonjour ${sub.business_name} 👋\n\nVotre abonnement Tout Près Côte d’Ivoire expire dans ${Math.max(0, daysRemaining)} jour(s).\n\nRenouvelez sans coupure en Mobile Money (Wave, Orange, MTN, Moov) ici :\n${renewalUrl}`;
 }

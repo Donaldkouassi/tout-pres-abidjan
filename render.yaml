@@ -13,7 +13,7 @@ services:
       - key: PAYMENT_MODE
         value: direct
       - key: DIRECT_OWNER_NAME
-        value: Donald — Tout Près Côte d'Ivoire
+        value: Donald - Tout Près Côte d'Ivoire
       - key: DIRECT_WAVE_NUMBER
         value: 07 78 63 98 67
       - key: DIRECT_ORANGE_NUMBER

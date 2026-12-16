@@ -104,7 +104,7 @@ export function renderLocationOptions(meta, selectedValue = '', includeAll = fal
 }
 
 export function formatDate(iso) {
-  if (!iso) return '—';
+  if (!iso) return '-';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -132,7 +132,7 @@ export function statusBadgeHtml(status) {
     failed: ['badge-soft-red', 'Échoué'],
     canceled: ['badge-soft-red', 'Annulé'],
   };
-  const [cls, label] = map[status] || ['badge-soft-gold', status || '—'];
+  const [cls, label] = map[status] || ['badge-soft-gold', status || '-'];
   return `<span class="badge ${cls}">${escapeHtml(label)}</span>`;
 }
 
@@ -219,7 +219,7 @@ function openLookupModal() {
           </div>
           <div><strong>${escapeHtml(r.listing_title)}</strong></div>
           <div style="font-size:13px; color:var(--ink-muted); margin-top:4px;">
-            ${escapeHtml(r.business_name)} (${escapeHtml(r.commune)}${r.landmark ? ` — ${escapeHtml(r.landmark)}` : ''})<br/>
+            ${escapeHtml(r.business_name)} (${escapeHtml(r.commune)}${r.landmark ? ` - ${escapeHtml(r.landmark)}` : ''})<br/>
             Quantité : ${r.quantity}${r.selected_size ? ` • Pointure ${escapeHtml(r.selected_size)}` : ''} • Total : <strong>${formatXof(r.total_xof)}</strong><br/>
             Passage prévu : ${escapeHtml(r.pickup_time)}
           </div>

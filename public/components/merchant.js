@@ -37,7 +37,7 @@ export async function renderMerchantView(root, state) {
               <h1>${escapeHtml(merchant.business_name)}</h1>
               ${statusBadgeHtml(subscription.status)}
             </div>
-            <p>${escapeHtml(merchant.commune)}${merchant.landmark ? ` — ${escapeHtml(merchant.landmark)}` : ''} • WhatsApp ${escapeHtml(merchant.whatsapp_phone)}</p>
+            <p>${escapeHtml(merchant.commune)}${merchant.landmark ? ` - ${escapeHtml(merchant.landmark)}` : ''} • WhatsApp ${escapeHtml(merchant.whatsapp_phone)}</p>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button type="button" class="btn btn-lagoon" id="btn-confirm-all-fresh">
@@ -396,7 +396,7 @@ function openCreateListingModal(merchant, meta, onCreated) {
       </div>
 
       <div class="field form-full">
-        <label for="nl-photo">Photo (depuis votre téléphone ou ordinateur — optionnel)</label>
+        <label for="nl-photo">Photo (depuis votre téléphone ou ordinateur - optionnel)</label>
         <input id="nl-photo" class="input" type="file" accept="image/jpeg,image/png,image/webp" />
       </div>
 
@@ -479,7 +479,7 @@ function renderMerchantAuthView(root, state) {
     <div class="container section-page">
       <div class="page-header">
         <div>
-          <h1>Espace Maquis & Boutiques — Côte d’Ivoire</h1>
+          <h1>Espace Maquis & Boutiques - Côte d’Ivoire</h1>
           <p>À Abidjan, Toumodi, Yamoussoukro, Bouaké, San-Pédro ou ailleurs en Côte d’Ivoire : publiez vos plats du jour ou vos pointures en stock. 14 jours gratuits, puis abonnement Mobile Money.</p>
         </div>
       </div>

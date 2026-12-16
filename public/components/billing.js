@@ -32,7 +32,7 @@ export async function renderBillingView(root, state) {
       <div class="page-header">
         <div>
           <h1>Abonnements Commerçants Mobile Money</h1>
-          <p>Tarifs transparents en F CFA. Paiement sécurisé par Wave, Orange Money, MTN MoMo et Moov Money — sans carte bancaire.</p>
+          <p>Tarifs transparents en F CFA. Paiement sécurisé par Wave, Orange Money, MTN MoMo et Moov Money - sans carte bancaire.</p>
         </div>
         <span class="badge badge-soft-green">
           ${
@@ -287,7 +287,7 @@ export function openMobileMoneyCheckoutModal({ plan, operators, defaultPhone, ch
   let selectedOperator = 'wave';
 
   openModal(
-    `Payer ${plan.name} — ${formatXof(plan.priceXof)}`,
+    `Payer ${plan.name} - ${formatXof(plan.priceXof)}`,
     `
     <form id="momo-checkout-form">
       <div class="field" style="margin-bottom:14px;">
@@ -354,7 +354,7 @@ export function openMobileMoneyCheckoutModal({ plan, operators, defaultPhone, ch
         const recipient = result.checkout.recipientNumber || '07 78 63 98 67';
 
         openModal(
-          `Transfert ${opName} — ${formatXof(result.payment.amount_xof)}`,
+          `Transfert ${opName} - ${formatXof(result.payment.amount_xof)}`,
           `
           <div style="background:${escapeHtml(result.operator.bg)}; border:2px solid ${escapeHtml(result.operator.color)}; border-radius:14px; padding:16px; margin-bottom:16px;">
             <div style="font-size:12px; font-weight:800; text-transform:uppercase; color:#444;">Numéro ${escapeHtml(opName)} à créditer</div>
@@ -378,7 +378,7 @@ export function openMobileMoneyCheckoutModal({ plan, operators, defaultPhone, ch
               <input id="direct-tx-ref" class="input" type="text" placeholder="Ex. T261216.1432.A9821 ou derniers chiffres du reçu" required />
             </div>
             <button type="submit" class="btn btn-lagoon btn-lg btn-block" id="btn-submit-proof">
-              ✓ J’ai envoyé ${formatXof(result.payment.amount_xof)} — Soumettre pour activation
+              ✓ J’ai envoyé ${formatXof(result.payment.amount_xof)} - Soumettre pour activation
             </button>
           </form>
 
@@ -418,7 +418,7 @@ export function openMobileMoneyCheckoutModal({ plan, operators, defaultPhone, ch
           } catch (err) {
             showToast(err.message, 'error');
             proofBtn.disabled = false;
-            proofBtn.textContent = `✓ J’ai envoyé ${formatXof(result.payment.amount_xof)} — Soumettre pour activation`;
+            proofBtn.textContent = `✓ J’ai envoyé ${formatXof(result.payment.amount_xof)} - Soumettre pour activation`;
           }
         });
         return;

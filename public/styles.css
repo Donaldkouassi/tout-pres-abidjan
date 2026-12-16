@@ -1150,7 +1150,7 @@ button, input, select, textarea {
 }
 
 .plan-features li::before {
-  content: "— ";
+  content: "- ";
   color: var(--forest);
   font-weight: 800;
 }
