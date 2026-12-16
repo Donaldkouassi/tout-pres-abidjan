@@ -10,8 +10,8 @@ import {
   renderLocationOptions,
   showToast,
   statusBadgeHtml,
-} from '../app.js?v=3dfood2';
-import { openMobileMoneyCheckoutModal } from './billing.js?v=3dfood2';
+} from '../app.js?v=3dfood3';
+import { openMobileMoneyCheckoutModal } from './billing.js?v=3dfood3';
 
 let merchantTab = 'listings';
 
