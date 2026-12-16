@@ -80,6 +80,7 @@ export async function handleApiRequest(req, res, url, store) {
     if (method === 'GET' && pathname === '/api/listings') {
       const filters = {
         category: url.searchParams.get('category') || '',
+        subcategory: url.searchParams.get('subcategory') || '',
         q: url.searchParams.get('q') || '',
         commune: url.searchParams.get('commune') || '',
         maxPrice: url.searchParams.get('maxPrice') || '',

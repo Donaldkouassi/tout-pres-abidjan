@@ -29,10 +29,11 @@ export async function createReservation(store, payload) {
     note,
   });
 
-  const detailLine =
-    result.category === 'chaussures'
-      ? `${result.listing_title} - Pointure ${selectedSize} (x${quantity})`
-      : `${result.listing_title} (x${quantity} portion${quantity > 1 ? 's' : ''})`;
+  const detailLine = selectedSize
+    ? `${result.listing_title} - Taille/Pointure ${selectedSize} (x${quantity})`
+    : result.category === 'repas'
+    ? `${result.listing_title} (x${quantity} portion${quantity > 1 ? 's' : ''})`
+    : `${result.listing_title} (x${quantity})`;
 
   const waText = `Bonjour ${result.merchant_name} 👋\nJ’ai réservé sur Tout Près Côte d’Ivoire :\n• ${detailLine}\n• Total : ${formatXof(result.reservation.total_xof)}\n• Code retrait : ${result.reservation.pickup_code}\n• Passage prévu : ${result.reservation.pickup_time}\n• Nom : ${customerName}${note ? `\n• Note : ${note}` : ''}`;
 

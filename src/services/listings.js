@@ -1,18 +1,39 @@
 import { HttpError } from '../lib/http.js';
 import { canMerchantPublish, safeParseJson } from './subscriptions.js';
 
+function inferSubcategory(row, details) {
+  if (details?.subcategory) return details.subcategory;
+  if (row.category === 'repas') {
+    const title = String(row.title || '').toLowerCase();
+    if (title.includes('garba') || title.includes('brais')) return 'garba_grillades';
+    return 'maquis';
+  }
+  return 'chaussures';
+}
+
 function formatListingRow(row) {
   const details = safeParseJson(row.details_json, {});
   const sizes = safeParseJson(row.sizes_json, {});
+  const subcategory = inferSubcategory(row, details);
+  const sizeOrder = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', 'TU', 'UNIQUE'];
   const availableSizes = Object.entries(sizes)
     .filter(([, qty]) => Number(qty) > 0)
     .map(([size, qty]) => ({ size, qty: Number(qty) }))
-    .sort((a, b) => Number(a.size) - Number(b.size));
+    .sort((a, b) => {
+      const na = Number(a.size);
+      const nb = Number(b.size);
+      if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb;
+      const ia = sizeOrder.indexOf(a.size.toUpperCase());
+      const ib = sizeOrder.indexOf(b.size.toUpperCase());
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      return a.size.localeCompare(b.size);
+    });
 
   return {
     id: row.id,
     merchant_id: row.merchant_id,
     category: row.category,
+    subcategory,
     title: row.title,
     description: row.description,
     price_xof: row.price_xof,
@@ -43,11 +64,17 @@ export async function searchListings(store, filters = {}) {
   const rows = await store.searchListings(filters);
   let results = rows.map(formatListingRow);
 
+  if (filters.subcategory && filters.subcategory !== 'all') {
+    const targetSub = String(filters.subcategory).trim().toLowerCase();
+    results = results.filter((item) => item.subcategory === targetSub);
+  }
+
   if (filters.size && String(filters.size).trim()) {
-    const targetSize = String(filters.size).trim();
+    const targetSize = String(filters.size).trim().toUpperCase();
     results = results.filter((item) => {
-      if (item.category !== 'chaussures') return false;
-      return Number(item.sizes?.[targetSize] || 0) > 0;
+      return Object.entries(item.sizes || {}).some(
+        ([k, qty]) => k.toUpperCase() === targetSize && Number(qty) > 0
+      );
     });
   }
 
@@ -87,12 +114,20 @@ export async function createListing(store, merchant, payload) {
 
   let stockTotal = 0;
   let sizesObj = {};
+  const subcategory = String(payload.subcategory || (category === 'repas' ? 'maquis' : 'chaussures')).trim();
 
   if (category === 'chaussures') {
     sizesObj = normalizeSizesMap(payload.sizes);
-    stockTotal = Object.values(sizesObj).reduce((acc, qty) => acc + qty, 0);
-    if (stockTotal <= 0) {
-      throw new HttpError(400, 'Indiquez au moins une pointure disponible avec une quantité > 0.');
+    const sizedTotal = Object.values(sizesObj).reduce((acc, qty) => acc + qty, 0);
+    if (sizedTotal > 0) {
+      stockTotal = sizedTotal;
+    } else if (['parfums_beaute', 'sacs_accessoires', 'habillement'].includes(subcategory)) {
+      stockTotal = Math.max(0, Math.round(Number(payload.stock_total || 0)));
+      if (stockTotal <= 0) {
+        throw new HttpError(400, 'Indiquez la quantité disponible en stock (au moins 1).');
+      }
+    } else {
+      throw new HttpError(400, 'Indiquez au moins une pointure ou taille disponible avec une quantité > 0.');
     }
   } else {
     stockTotal = Math.max(0, Math.round(Number(payload.stock_total || 0)));
@@ -101,7 +136,7 @@ export async function createListing(store, merchant, payload) {
     }
   }
 
-  const details = {};
+  const details = { subcategory };
   if (payload.included) details.included = String(payload.included).trim();
   if (payload.color) details.color = String(payload.color).trim();
   if (payload.condition) details.condition = String(payload.condition).trim();
@@ -199,9 +234,9 @@ function normalizeSizesMap(input) {
   const out = {};
   if (!input || typeof input !== 'object') return out;
   for (const [size, qty] of Object.entries(input)) {
-    const cleanSize = String(size).trim();
+    const cleanSize = String(size).trim().toUpperCase();
     const numQty = Math.max(0, Math.round(Number(qty || 0)));
-    if (/^\d{2}$/.test(cleanSize) && numQty > 0) {
+    if (/^(\d{2}|XS|S|M|L|XL|XXL|XXXL|TU|UNIQUE)$/.test(cleanSize) && numQty > 0) {
       out[cleanSize] = numQty;
     }
   }

@@ -336,4 +336,76 @@ describe('Tout Près Abidjan — API & SaaS Mobile Money E2E', () => {
     assert.equal(approved.data.payment.status, 'paid');
     assert.equal(approved.data.subscription.status, 'active');
   });
+
+  it('gère les parfums sans taille à Toumodi et l’habillement par taille S/M/L/XL', async () => {
+    const reg = await reqJson('/api/auth/register', {
+      method: 'POST',
+      body: {
+        email: 'amina.parfums@toumodi.ci',
+        password: 'Password2026!',
+        full_name: 'Amina Koné',
+        business_name: 'Amina Parfums & Mode Toumodi',
+        vertical: 'chaussures',
+        commune: 'Toumodi',
+        landmark: 'Près du grand marché',
+        phone: '0708998877',
+      },
+    });
+    assert.equal(reg.status, 201);
+    const token = reg.data.token;
+
+    // Publish perfume (no sizes, direct stock)
+    const perfume = await reqJson('/api/merchant/listings', {
+      method: 'POST',
+      token,
+      body: {
+        category: 'chaussures',
+        subcategory: 'parfums_beaute',
+        title: 'Eau de Parfum Oud 100ml',
+        price_xof: 8500,
+        commune: 'Toumodi',
+        stock_total: 2,
+        included: '100 ml longue tenue',
+      },
+    });
+    assert.equal(perfume.status, 201);
+    assert.equal(perfume.data.listing.subcategory, 'parfums_beaute');
+
+    // Filter by Toumodi + parfums_beaute
+    const found = await reqJson('/api/listings?category=chaussures&subcategory=parfums_beaute&commune=Toumodi');
+    assert.equal(found.status, 200);
+    assert.equal(found.data.listings.length, 1);
+
+    // Reserve perfume without size
+    const resPerfume = await reqJson('/api/reservations', {
+      method: 'POST',
+      body: {
+        listing_id: perfume.data.listing.id,
+        customer_name: 'Kouamé',
+        customer_phone: '0507112233',
+        quantity: 1,
+      },
+    });
+    assert.equal(resPerfume.status, 201);
+    assert.equal(resPerfume.data.remaining_stock, 1);
+
+    // Publish clothing with S/M/L sizes
+    const dress = await reqJson('/api/merchant/listings', {
+      method: 'POST',
+      token,
+      body: {
+        category: 'chaussures',
+        subcategory: 'habillement',
+        title: 'Robe Wax Moderne',
+        price_xof: 12000,
+        commune: 'Toumodi',
+        sizes: { S: 1, M: 2, L: 1 },
+      },
+    });
+    assert.equal(dress.status, 201);
+
+    const foundM = await reqJson('/api/listings?category=chaussures&subcategory=habillement&size=M');
+    assert.equal(foundM.status, 200);
+    assert.equal(foundM.data.listings.length, 1);
+  });
 });

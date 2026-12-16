@@ -351,26 +351,27 @@ export function createSqliteStore({ dbPath, autoSeed = true } = {}) {
 
         let nextStock = listing.stock_total;
         let nextSizesJson = listing.sizes_json;
+        const parsedSizes = parseJson(listing.sizes_json, {});
+        const hasSizes = Object.keys(parsedSizes).length > 0;
 
-        if (listing.category === 'chaussures') {
-          if (!selectedSize) throw new HttpError(400, 'Veuillez choisir votre pointure.');
-          const sizes = parseJson(listing.sizes_json, {});
-          const availableForSize = Number(sizes[selectedSize] || 0);
+        if (hasSizes) {
+          if (!selectedSize) throw new HttpError(400, 'Veuillez choisir une taille ou une pointure.');
+          const availableForSize = Number(parsedSizes[selectedSize] || 0);
           if (availableForSize < quantity) {
             throw new HttpError(
               409,
               availableForSize === 0
-                ? `La pointure ${selectedSize} vient d’être réservée par un autre client.`
-                : `Il ne reste que ${availableForSize} paire(s) en pointure ${selectedSize}.`
+                ? `La taille/pointure ${selectedSize} vient d’être réservée par un autre client.`
+                : `Il ne reste que ${availableForSize} article(s) en taille/pointure ${selectedSize}.`
             );
           }
-          sizes[selectedSize] = availableForSize - quantity;
-          if (sizes[selectedSize] <= 0) delete sizes[selectedSize];
-          nextSizesJson = JSON.stringify(sizes);
-          nextStock = Object.values(sizes).reduce((acc, q) => acc + Number(q || 0), 0);
+          parsedSizes[selectedSize] = availableForSize - quantity;
+          if (parsedSizes[selectedSize] <= 0) delete parsedSizes[selectedSize];
+          nextSizesJson = JSON.stringify(parsedSizes);
+          nextStock = Object.values(parsedSizes).reduce((acc, q) => acc + Number(q || 0), 0);
         } else {
           if (listing.stock_total < quantity) {
-            throw new HttpError(409, `Il ne reste que ${listing.stock_total} portion(s) disponible(s) pour ce plat.`);
+            throw new HttpError(409, `Il ne reste que ${listing.stock_total} unité(s) disponible(s) pour cette offre.`);
           }
           nextStock = listing.stock_total - quantity;
         }
@@ -464,7 +465,7 @@ export function createSqliteStore({ dbPath, autoSeed = true } = {}) {
         if (newStatus === 'canceled') {
           const listing = db.prepare('SELECT * FROM listings WHERE id = ?').get(reservation.listing_id);
           if (listing) {
-            if (listing.category === 'chaussures' && reservation.selected_size) {
+            if (reservation.selected_size) {
               const sizes = parseJson(listing.sizes_json, {});
               sizes[reservation.selected_size] = Number(sizes[reservation.selected_size] || 0) + reservation.quantity;
               const total = Object.values(sizes).reduce((acc, q) => acc + Number(q || 0), 0);

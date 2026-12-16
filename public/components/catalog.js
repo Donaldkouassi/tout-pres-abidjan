@@ -14,6 +14,7 @@ import {
 
 const catalogState = {
   category: 'repas',
+  subcategory: 'all',
   q: '',
   commune: 'all',
   maxPrice: '',
@@ -26,8 +27,34 @@ const catalogState = {
 };
 
 const REPAS_BUDGETS = [1500, 2000, 3000, 5000];
-const CHAUSSURES_BUDGETS = [15000, 20000, 25000, 35000];
+const SHOP_BUDGETS = [5000, 10000, 15000, 25000];
 const SHOE_SIZES = ['37', '38', '39', '40', '41', '42', '43', '44', '45'];
+const CLOTHING_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+
+const REPAS_SUBCATEGORIES = [
+  { id: 'all', label: 'Tous' },
+  { id: 'maquis', label: 'Maquis' },
+  { id: 'restaurant', label: 'Restaurant' },
+  { id: 'garba_grillades', label: 'Garba & Grillades' },
+];
+
+const SHOP_SUBCATEGORIES = [
+  { id: 'all', label: 'Tout' },
+  { id: 'chaussures', label: 'Chaussures' },
+  { id: 'habillement', label: 'Habillement' },
+  { id: 'parfums_beaute', label: 'Parfums & Beauté' },
+  { id: 'sacs_accessoires', label: 'Sacs & Accessoires' },
+];
+
+const SUBCATEGORY_LABELS = {
+  maquis: 'Maquis',
+  restaurant: 'Restaurant',
+  garba_grillades: 'Garba & Grillades',
+  chaussures: 'Chaussures',
+  habillement: 'Habillement',
+  parfums_beaute: 'Parfums & Beauté',
+  sacs_accessoires: 'Sacs & Accessoires',
+};
 
 export async function renderCatalogView(root, meta) {
   const stats = meta?.stats || {};
@@ -83,14 +110,14 @@ export async function renderCatalogView(root, meta) {
             </div>
             <h1>${
               isShoes
-                ? 'Chaussures disponibles à ta pointure, à Abidjan et dans tout le pays.'
-                : 'Ton plat du jour partout en Côte d’Ivoire - même en voyage.'
+                ? 'Mode, chaussures, parfums et boutiques locales près de toi.'
+                : 'Restaurants & maquis partout en Côte d’Ivoire - même en voyage.'
             }</h1>
             <p class="market-sub">
               ${
                 isShoes
-                  ? 'Abidjan, Yamoussoukro, Bouaké, Toumodi, San-Pédro… Comparez les paires réellement en stock, cliquez votre pointure et réservez votre essayage.'
-                  : 'À Abidjan ou de passage à Toumodi, Yamoussoukro, Bouaké ou San-Pédro : cherchez un plat précis, filtrez par ville et budget F CFA, puis réservez votre portion.'
+                  ? 'Chaussures à ta pointure, vêtements, parfums, sacs et accessoires vendus par les commerçants d’Abidjan et de l’intérieur. Comparez par budget et réservez.'
+                  : 'À Abidjan ou de passage à Toumodi, Yamoussoukro, Bouaké ou San-Pédro : trouvez un maquis ou un restaurant ouvert près de vous selon votre plat et votre budget F CFA.'
               }
             </p>
           </div>
@@ -117,12 +144,12 @@ export async function renderCatalogView(root, meta) {
             <div class="vertical-tabs" role="tablist">
               <button type="button" class="cat-tab ${!isShoes ? 'active' : ''}" data-cat="repas" role="tab">
                 <span class="icon">${ICONS.dish}</span>
-                Repas & Maquis
+                Restaurants & Maquis
                 <span class="tab-count">${stats.repas_count ?? 0}</span>
               </button>
               <button type="button" class="cat-tab ${isShoes ? 'active' : ''}" data-cat="chaussures" role="tab">
                 <span class="icon">${ICONS.shoe}</span>
-                Chaussures par pointure
+                Mode, Chaussures & Parfums
                 <span class="tab-count">${stats.chaussures_count ?? 0}</span>
               </button>
             </div>
@@ -135,7 +162,7 @@ export async function renderCatalogView(root, meta) {
 
           <div class="search-row">
             <div class="search-cell">
-              <label for="filter-q">${isShoes ? 'Modèle, style ou boutique' : 'Plat recherché'}</label>
+              <label for="filter-q">${isShoes ? 'Article, parfum, vêtement ou boutique' : 'Plat, maquis ou restaurant'}</label>
               <input
                 id="filter-q"
                 class="search-inline-input"
@@ -143,8 +170,8 @@ export async function renderCatalogView(root, meta) {
                 value="${escapeHtml(catalogState.q)}"
                 placeholder="${
                   isShoes
-                    ? 'Mocassins cuir noir, sneakers, sandales…'
-                    : 'Foutou banane sauce graine, garba, attiéké…'
+                    ? 'Mocassins, sneakers, parfum, robe, sac...'
+                    : 'Foutou banane sauce graine, garba, attiéké...'
                 }"
               />
             </div>
@@ -180,9 +207,17 @@ export async function renderCatalogView(root, meta) {
           </div>
 
           <div class="filter-strip">
-            <span class="filter-strip-label">Budget</span>
+            <span class="filter-strip-label">Type</span>
+            ${(isShoes ? SHOP_SUBCATEGORIES : REPAS_SUBCATEGORIES)
+              .map(
+                (sub) =>
+                  `<button type="button" class="chip ${catalogState.subcategory === sub.id ? 'active' : ''}" data-subcat="${escapeHtml(sub.id)}">${escapeHtml(sub.label)}</button>`
+              )
+              .join('')}
+
+            <span class="filter-strip-label" style="margin-left:10px;">Budget</span>
             <button type="button" class="chip ${!catalogState.maxPrice ? 'active' : ''}" data-budget="">Tous</button>
-            ${(isShoes ? CHAUSSURES_BUDGETS : REPAS_BUDGETS)
+            ${(isShoes ? SHOP_BUDGETS : REPAS_BUDGETS)
               .map(
                 (b) =>
                   `<button type="button" class="chip ${String(catalogState.maxPrice) === String(b) ? 'active' : ''}" data-budget="${b}">≤ ${b.toLocaleString('fr-FR')} F</button>`
@@ -190,11 +225,20 @@ export async function renderCatalogView(root, meta) {
               .join('')}
 
             ${
-              isShoes
+              isShoes && (catalogState.subcategory === 'all' || catalogState.subcategory === 'chaussures')
                 ? `
               <span class="filter-strip-label" style="margin-left:10px;">Pointure</span>
               <button type="button" class="chip ${!catalogState.size ? 'active' : ''}" data-size="">Toutes</button>
               ${SHOE_SIZES.map(
+                (s) =>
+                  `<button type="button" class="chip ${catalogState.size === s ? 'active' : ''}" data-size="${s}">${s}</button>`
+              ).join('')}
+            `
+                : isShoes && catalogState.subcategory === 'habillement'
+                ? `
+              <span class="filter-strip-label" style="margin-left:10px;">Taille</span>
+              <button type="button" class="chip ${!catalogState.size ? 'active' : ''}" data-size="">Toutes</button>
+              ${CLOTHING_SIZES.map(
                 (s) =>
                   `<button type="button" class="chip ${catalogState.size === s ? 'active' : ''}" data-size="${s}">${s}</button>`
               ).join('')}
@@ -253,10 +297,20 @@ export async function renderCatalogView(root, meta) {
   root.querySelectorAll('.cat-tab').forEach((btn) => {
     btn.addEventListener('click', () => {
       catalogState.category = btn.dataset.cat;
+      catalogState.subcategory = 'all';
       catalogState.q = '';
       catalogState.maxPrice = '';
       catalogState.size = '';
       catalogState.onlyFavorites = false;
+      renderCatalogView(root, meta);
+    });
+  });
+
+  // Subcategory switch
+  root.querySelectorAll('[data-subcat]').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      catalogState.subcategory = chip.dataset.subcat;
+      catalogState.size = '';
       renderCatalogView(root, meta);
     });
   });
@@ -339,6 +393,7 @@ async function loadAndRenderListings(root) {
 
   const params = new URLSearchParams();
   params.set('category', catalogState.category);
+  if (catalogState.subcategory && catalogState.subcategory !== 'all') params.set('subcategory', catalogState.subcategory);
   if (catalogState.q.trim()) params.set('q', catalogState.q.trim());
   if (catalogState.commune && catalogState.commune !== 'all') params.set('commune', catalogState.commune);
   if (catalogState.maxPrice) params.set('maxPrice', catalogState.maxPrice);
@@ -354,7 +409,7 @@ async function loadAndRenderListings(root) {
     }
     catalogState.listings = items;
 
-    const label = catalogState.category === 'chaussures' ? 'modèle(s) en stock' : 'plat(s) disponible(s)';
+    const label = catalogState.category === 'chaussures' ? 'article(s) en stock' : 'plat(s) disponible(s)';
     titleEl.textContent = catalogState.onlyFavorites
       ? `${items.length} favori(s) sauvegardé(s)`
       : `${items.length} ${label}${catalogState.commune !== 'all' ? ` - ${catalogState.commune}` : ' en Côte d’Ivoire'}`;
@@ -415,7 +470,7 @@ async function loadAndRenderListings(root) {
         const card = btn.closest('.card');
         card.querySelectorAll('[data-pick-size]').forEach((b) => b.classList.toggle('selected', b.dataset.pickSize === size));
         const reserveBtn = card.querySelector('[data-reserve-id]');
-        if (reserveBtn) reserveBtn.textContent = `Réserver pointure ${size}`;
+        if (reserveBtn) reserveBtn.textContent = `Réserver (${size})`;
       });
     });
 
@@ -440,11 +495,19 @@ async function loadAndRenderListings(root) {
 }
 
 function renderListingCard(item, isFav) {
-  const isShoes = item.category === 'chaussures';
+  const isShop = item.category === 'chaussures';
+  const hasSizes = (item.available_sizes || []).length > 0;
   const freshLabel = formatRelativeTime(item.confirmed_at);
   const included = item.details?.included;
   const isDemo = item.details?.isDemo;
+  const subLabel = SUBCATEGORY_LABELS[item.subcategory] || (isShop ? 'Boutique' : 'Maquis');
   const pickedSize = catalogState.selectedCardSize[item.id] || catalogState.size || '';
+  const sizePrompt = item.subcategory === 'habillement' ? 'Tailles en stock' : 'Cliquez votre pointure';
+  const stockUnit = !isShop
+    ? `${item.stock_total} portion(s)`
+    : item.subcategory === 'chaussures'
+    ? `${item.stock_total} paire(s)`
+    : `${item.stock_total} en stock`;
 
   return `
     <article class="card">
@@ -459,16 +522,11 @@ function renderListingCard(item, isFav) {
             ${isFav ? ICONS.heartFilled : ICONS.heart}
           </button>
         </div>
-        ${
-          item.merchant.featured || isDemo
-            ? `
-          <div class="card-overlay-bottom">
-            ${item.merchant.featured ? '<span class="overlay-chip overlay-pro">Vérifié Pro</span>' : ''}
-            ${isDemo ? '<span class="overlay-chip overlay-demo">Exemple</span>' : ''}
-          </div>
-        `
-            : ''
-        }
+        <div class="card-overlay-bottom">
+          <span class="overlay-chip overlay-pro">${escapeHtml(subLabel)}</span>
+          ${item.merchant.featured ? '<span class="overlay-chip overlay-pro">Pro</span>' : ''}
+          ${isDemo ? '<span class="overlay-chip overlay-demo">Exemple</span>' : ''}
+        </div>
       </div>
 
       <div class="card-body">
@@ -486,11 +544,11 @@ function renderListingCard(item, isFav) {
         }
 
         ${
-          isShoes
+          hasSizes
             ? `
           <div>
             <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:var(--ink-muted); margin-bottom:6px;">
-              Cliquez votre pointure
+              ${escapeHtml(sizePrompt)}
             </div>
             <div class="sizes-picker">
               ${item.available_sizes
@@ -510,9 +568,7 @@ function renderListingCard(item, isFav) {
         <div class="card-meta">
           <div class="card-meta-row">
             <strong>${escapeHtml(item.merchant.business_name)}</strong>
-            <span class="stock-text">${
-              isShoes ? `${item.stock_total} paire(s)` : `${item.stock_total} portion(s)`
-            }</span>
+            <span class="stock-text">${escapeHtml(stockUnit)}</span>
           </div>
           <div class="meta-line">
             <span class="icon">${ICONS.pin}</span>
@@ -526,7 +582,15 @@ function renderListingCard(item, isFav) {
 
         <div class="card-footer">
           <button type="button" class="btn btn-primary" style="flex:1;" data-reserve-id="${item.id}">
-            ${isShoes ? (pickedSize ? `Réserver pointure ${escapeHtml(pickedSize)}` : 'Réserver pour essayer') : 'Réserver ma portion'}
+            ${
+              !isShop
+                ? 'Réserver ma portion'
+                : hasSizes
+                ? pickedSize
+                  ? `Réserver (${escapeHtml(pickedSize)})`
+                  : 'Réserver en boutique'
+                : 'Réserver cet article'
+            }
           </button>
           <a
             href="https://wa.me/?text=${encodeURIComponent(
@@ -547,7 +611,8 @@ function renderListingCard(item, isFav) {
 }
 
 function openQuickViewModal(item, onSuccess) {
-  const isShoes = item.category === 'chaussures';
+  const isShop = item.category === 'chaussures';
+  const hasSizes = (item.available_sizes || []).length > 0;
   const mapsQuery = encodeURIComponent(`${item.merchant.business_name} ${item.landmark || ''} ${item.commune} Côte d'Ivoire`);
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${mapsQuery}`;
 
@@ -569,14 +634,14 @@ function openQuickViewModal(item, onSuccess) {
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:12px; background:var(--bg-subtle); border:1px solid var(--border); border-radius:6px; margin-bottom:14px; font-size:13px;">
       <div><span style="color:var(--ink-muted); display:block; font-size:11px; text-transform:uppercase; font-weight:700;">Disponibilité</span><strong>Confirmé ${escapeHtml(formatRelativeTime(item.confirmed_at))}</strong></div>
       <div><span style="color:var(--ink-muted); display:block; font-size:11px; text-transform:uppercase; font-weight:700;">Retrait sur place</span><strong>Jusqu’à ${escapeHtml(item.pickup_until)}</strong></div>
-      ${item.details?.included ? `<div style="grid-column:1/-1;"><span style="color:var(--ink-muted); display:block; font-size:11px; text-transform:uppercase; font-weight:700;">Inclus</span><strong>${escapeHtml(item.details.included)}</strong></div>` : ''}
+      ${item.details?.included ? `<div style="grid-column:1/-1;"><span style="color:var(--ink-muted); display:block; font-size:11px; text-transform:uppercase; font-weight:700;">Détails</span><strong>${escapeHtml(item.details.included)}</strong></div>` : ''}
     </div>
 
     ${
-      isShoes
+      hasSizes
         ? `
       <div style="margin-bottom:16px;">
-        <div style="font-size:11.5px; font-weight:700; text-transform:uppercase; color:var(--ink-muted); margin-bottom:6px;">Pointures disponibles</div>
+        <div style="font-size:11.5px; font-weight:700; text-transform:uppercase; color:var(--ink-muted); margin-bottom:6px;">Tailles / Pointures disponibles</div>
         <div class="sizes-picker">
           ${item.available_sizes
             .map(
@@ -594,7 +659,7 @@ function openQuickViewModal(item, onSuccess) {
 
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
       <button type="button" class="btn btn-accent btn-lg" style="flex:1;" id="btn-qv-reserve">
-        ${isShoes ? 'Réserver cette paire' : 'Réserver ma portion'}
+        ${isShop ? 'Réserver cet article' : 'Réserver ma portion'}
       </button>
       <a href="${mapsUrl}" target="_blank" rel="noopener" class="btn btn-secondary">
         <span class="icon">${ICONS.map}</span> Itinéraire Maps
@@ -616,7 +681,8 @@ function openQuickViewModal(item, onSuccess) {
 }
 
 function openReservationModal(listing, onSuccess) {
-  const isShoes = listing.category === 'chaussures';
+  const isShop = listing.category === 'chaussures';
+  const hasSizes = (listing.available_sizes || []).length > 0;
   const preferredSize = catalogState.selectedCardSize[listing.id] || catalogState.size;
   const defaultSize =
     preferredSize && listing.sizes?.[preferredSize]
@@ -624,7 +690,7 @@ function openReservationModal(listing, onSuccess) {
       : listing.available_sizes?.[0]?.size || '';
 
   openModal(
-    isShoes ? 'Réserver votre essayage en boutique' : 'Réserver votre portion',
+    isShop ? 'Réserver votre article en boutique' : 'Réserver votre portion',
     `
     <div style="display:flex; gap:12px; align-items:center; padding:12px; background:var(--bg-subtle); border:1px solid var(--border); border-radius:6px; margin-bottom:16px;">
       <img src="${escapeHtml(listing.image_url)}" alt="" style="width:66px; height:52px; border-radius:4px; object-fit:cover;" />
@@ -637,16 +703,16 @@ function openReservationModal(listing, onSuccess) {
 
     <form id="reservation-form" class="form-grid">
       ${
-        isShoes
+        hasSizes
           ? `
         <div class="field">
-          <label for="res-size">Pointure souhaitée</label>
+          <label for="res-size">${listing.subcategory === 'habillement' ? 'Taille souhaitée' : 'Pointure souhaitée'}</label>
           <select id="res-size" class="select" required>
             ${listing.available_sizes
               .map(
                 (s) =>
                   `<option value="${escapeHtml(s.size)}" ${s.size === defaultSize ? 'selected' : ''}>
-                    Pointure ${escapeHtml(s.size)} (${s.qty} dispo)
+                    ${escapeHtml(s.size)} (${s.qty} dispo)
                   </option>`
               )
               .join('')}
@@ -657,13 +723,13 @@ function openReservationModal(listing, onSuccess) {
       }
 
       <div class="field">
-        <label for="res-qty">${isShoes ? 'Nombre de paires' : 'Nombre de portions'}</label>
+        <label for="res-qty">${isShop ? 'Quantité' : 'Nombre de portions'}</label>
         <input id="res-qty" class="input" type="number" min="1" max="${listing.stock_total}" value="1" required />
       </div>
 
-      <div class="field ${isShoes ? 'form-full' : ''}">
+      <div class="field ${hasSizes ? 'form-full' : ''}">
         <label for="res-time">Heure de passage prévue</label>
-        <input id="res-time" class="input" type="text" value="${isShoes ? 'Aujourd’hui 16h30' : '12h45'}" required />
+        <input id="res-time" class="input" type="text" value="${isShop ? 'Aujourd’hui 16h30' : '12h45'}" required />
       </div>
 
       <div class="field">
@@ -679,7 +745,7 @@ function openReservationModal(listing, onSuccess) {
       <div class="field form-full">
         <label for="res-note">Note au commerçant (optionnel)</label>
         <input id="res-note" class="input" type="text" placeholder="${
-          isShoes ? 'Ex. Je passe essayer après le bureau' : 'Ex. Peu de piment, bien chaud SVP'
+          isShop ? 'Ex. Je passe voir/essayer après le bureau' : 'Ex. Peu de piment, bien chaud SVP'
         }" />
       </div>
 
@@ -713,7 +779,7 @@ function openReservationModal(listing, onSuccess) {
       const payload = {
         listing_id: listing.id,
         quantity: Number(qtyInput.value || 1),
-        selected_size: isShoes ? document.querySelector('#res-size').value : '',
+        selected_size: hasSizes ? document.querySelector('#res-size').value : '',
         pickup_time: document.querySelector('#res-time').value,
         customer_name: document.querySelector('#res-name').value,
         customer_phone: document.querySelector('#res-phone').value,
@@ -729,7 +795,7 @@ function openReservationModal(listing, onSuccess) {
         'Réservation enregistrée',
         `
         <p style="margin-top:0; color:var(--ink-secondary); font-size:14px;">
-          Votre ${isShoes ? 'paire' : 'portion'} est réservée chez <strong>${escapeHtml(result.merchant_name)}</strong> (${escapeHtml(result.commune)}).
+          Votre ${isShop ? 'article' : 'portion'} est réservé(e) chez <strong>${escapeHtml(result.merchant_name)}</strong> (${escapeHtml(result.commune)}).
         </p>
 
         <div class="pickup-code-box">

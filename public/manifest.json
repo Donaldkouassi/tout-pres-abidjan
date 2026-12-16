@@ -1,7 +1,7 @@
 {
   "name": "Tout Près Côte d'Ivoire",
   "short_name": "Tout Près",
-  "description": "Trouvez votre repas du jour en maquis ou vos chaussures à votre pointure partout en Côte d'Ivoire selon votre budget.",
+  "description": "Trouvez un restaurant, un maquis, des chaussures, vêtements ou parfums près de vous partout en Côte d'Ivoire selon votre budget.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#FFFFFF",

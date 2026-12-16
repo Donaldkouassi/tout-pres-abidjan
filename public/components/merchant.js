@@ -190,15 +190,33 @@ function renderMerchantListingsTab(container, listings, reload) {
                     </div>
                   </div>
                 </td>
-                <td>${l.category === 'repas' ? 'Repas / Maquis' : 'Chaussures'}</td>
+                <td>${
+                  l.subcategory === 'restaurant'
+                    ? 'Restaurant'
+                    : l.subcategory === 'garba_grillades'
+                    ? 'Garba & Grillades'
+                    : l.subcategory === 'maquis'
+                    ? 'Maquis'
+                    : l.subcategory === 'habillement'
+                    ? 'Habillement'
+                    : l.subcategory === 'parfums_beaute'
+                    ? 'Parfums & Beauté'
+                    : l.subcategory === 'sacs_accessoires'
+                    ? 'Sacs & Accessoires'
+                    : l.category === 'repas'
+                    ? 'Maquis / Repas'
+                    : 'Chaussures'
+                }</td>
                 <td><strong>${formatXof(l.price_xof)}</strong></td>
                 <td>
                   ${
-                    l.category === 'chaussures'
+                    (l.available_sizes || []).length > 0
                       ? `<div class="sizes-list">${l.available_sizes
                           .map((s) => `<span class="size-pill">${escapeHtml(s.size)} (${s.qty})</span>`)
-                          .join('') || '<span class="badge badge-soft-red">Épuisé</span>'}</div>`
-                      : `<strong>${l.stock_total}</strong> portion(s)`
+                          .join('')}</div>`
+                      : l.stock_total > 0
+                      ? `<strong>${l.stock_total}</strong> ${l.category === 'repas' ? 'portion(s)' : 'en stock'}`
+                      : '<span class="badge badge-soft-red">Épuisé</span>'
                   }
                 </td>
                 <td>
@@ -334,17 +352,26 @@ function renderMerchantReservationsTab(container, reservations, reload) {
 }
 
 function openCreateListingModal(merchant, meta, onCreated) {
-  const defaultCat = merchant.vertical === 'chaussures' ? 'chaussures' : 'repas';
+  const defaultType = merchant.vertical === 'chaussures' ? 'chaussures' : 'maquis';
 
   openModal(
     'Publier une nouvelle offre',
     `
     <form id="create-listing-form" class="form-grid">
       <div class="field">
-        <label for="nl-cat">Catégorie</label>
-        <select id="nl-cat" class="select">
-          <option value="repas" ${defaultCat === 'repas' ? 'selected' : ''}>Repas / Maquis</option>
-          <option value="chaussures" ${defaultCat === 'chaussures' ? 'selected' : ''}>Chaussures</option>
+        <label for="nl-type">Type d’activité / Produit</label>
+        <select id="nl-type" class="select">
+          <optgroup label="Restaurants & Maquis">
+            <option value="maquis" ${defaultType === 'maquis' ? 'selected' : ''}>Maquis (plat du jour, foutou, sauce...)</option>
+            <option value="restaurant">Restaurant (menu, plats sur place / à emporter)</option>
+            <option value="garba_grillades">Garba & Grillades (attiéké, poisson braisé...)</option>
+          </optgroup>
+          <optgroup label="Mode, Chaussures & Parfums">
+            <option value="chaussures" ${defaultType === 'chaussures' ? 'selected' : ''}>Chaussures (par pointure)</option>
+            <option value="habillement">Habillement / Vêtements (tailles S-XXL)</option>
+            <option value="parfums_beaute">Parfums & Beauté</option>
+            <option value="sacs_accessoires">Sacs & Accessoires</option>
+          </optgroup>
         </select>
       </div>
 
@@ -358,41 +385,41 @@ function openCreateListingModal(merchant, meta, onCreated) {
 
       <div class="field form-full">
         <label for="nl-title">Titre de l’offre</label>
-        <input id="nl-title" class="input" type="text" placeholder="Ex. Foutou banane sauce graine + poisson thon" required />
+        <input id="nl-title" class="input" type="text" placeholder="Ex. Foutou sauce graine, Eau de parfum 100ml, Robe chic..." required />
       </div>
 
       <div class="field">
         <label for="nl-price">Prix (F CFA)</label>
-        <input id="nl-price" class="input" type="number" min="200" step="100" value="${defaultCat === 'repas' ? '2000' : '18000'}" required />
+        <input id="nl-price" class="input" type="number" min="200" step="100" value="${defaultType === 'maquis' ? '2000' : '15000'}" required />
       </div>
 
       <div class="field">
-        <label for="nl-pickup">Retrait jusqu’à</label>
-        <input id="nl-pickup" class="input" type="text" value="${defaultCat === 'repas' ? '15h00' : '19h00'}" required />
+        <label for="nl-pickup">Disponible / Retrait jusqu’à</label>
+        <input id="nl-pickup" class="input" type="text" value="${defaultType === 'maquis' ? '15h00' : '19h00'}" required />
       </div>
 
-      <div class="field form-full" id="nl-repas-fields">
+      <div class="field form-full" id="nl-simple-stock-fields">
         <div class="form-grid">
           <div class="field">
-            <label for="nl-stock">Nombre de portions disponibles</label>
+            <label for="nl-stock" id="nl-stock-label">Nombre de portions / quantité en stock</label>
             <input id="nl-stock" class="input" type="number" min="1" value="10" />
           </div>
           <div class="field">
-            <label for="nl-included">Ce qui est inclus</label>
-            <input id="nl-included" class="input" type="text" placeholder="Ex. Poisson + piment + eau" />
+            <label for="nl-included" id="nl-included-label">Détail inclus (accompagnement, volume 100ml, marque...)</label>
+            <input id="nl-included" class="input" type="text" placeholder="Ex. Poisson + piment, ou 100 ml longue tenue" />
           </div>
         </div>
       </div>
 
-      <div class="field form-full hidden" id="nl-shoes-fields">
-        <label>Pointures disponibles (format pointure:quantité, séparées par virgule)</label>
+      <div class="field form-full hidden" id="nl-sizes-fields">
+        <label id="nl-sizes-label">Pointures ou tailles disponibles (format taille:quantité)</label>
         <input id="nl-sizes" class="input" type="text" value="40:2, 41:2, 42:3, 43:1, 44:2" />
-        <small style="color:var(--text-muted); font-size:12px;">Exemple : 40:2, 41:3, 42:1 (2 paires en 40, 3 en 41, 1 en 42)</small>
+        <small id="nl-sizes-hint" style="color:var(--text-muted); font-size:12px;">Chaussures : 40:2, 41:3, 42:1 - Vêtements : S:2, M:3, L:2, XL:1</small>
       </div>
 
       <div class="field form-full">
         <label for="nl-desc">Description & repère</label>
-        <textarea id="nl-desc" class="textarea" rows="2" placeholder="Décrivez votre plat ou paire + précision sur le lieu de retrait…"></textarea>
+        <textarea id="nl-desc" class="textarea" rows="2" placeholder="Décrivez votre plat ou article + précision sur le lieu de retrait ou livraison…"></textarea>
       </div>
 
       <div class="field form-full">
@@ -407,16 +434,35 @@ function openCreateListingModal(merchant, meta, onCreated) {
   `
   );
 
-  const catSel = document.querySelector('#nl-cat');
-  const repasFields = document.querySelector('#nl-repas-fields');
-  const shoesFields = document.querySelector('#nl-shoes-fields');
-  const syncCat = () => {
-    const isShoes = catSel.value === 'chaussures';
-    repasFields.classList.toggle('hidden', isShoes);
-    shoesFields.classList.toggle('hidden', !isShoes);
+  const typeSel = document.querySelector('#nl-type');
+  const simpleStockFields = document.querySelector('#nl-simple-stock-fields');
+  const sizesFields = document.querySelector('#nl-sizes-fields');
+  const sizesInput = document.querySelector('#nl-sizes');
+  const stockLabel = document.querySelector('#nl-stock-label');
+  const includedLabel = document.querySelector('#nl-included-label');
+
+  const syncType = () => {
+    const val = typeSel.value;
+    const isFood = ['maquis', 'restaurant', 'garba_grillades'].includes(val);
+    const usesSizes = val === 'chaussures' || val === 'habillement';
+
+    simpleStockFields.classList.toggle('hidden', usesSizes);
+    sizesFields.classList.toggle('hidden', !usesSizes);
+
+    if (val === 'chaussures') {
+      if (!/^\d/.test(sizesInput.value.trim())) sizesInput.value = '40:2, 41:2, 42:3, 43:1, 44:2';
+    } else if (val === 'habillement') {
+      if (/^\d/.test(sizesInput.value.trim())) sizesInput.value = 'S:2, M:3, L:2, XL:1';
+    } else if (isFood) {
+      stockLabel.textContent = 'Nombre de portions disponibles';
+      includedLabel.textContent = 'Ce qui est inclus (poisson, alloco, boisson...)';
+    } else {
+      stockLabel.textContent = 'Quantité disponible en stock';
+      includedLabel.textContent = 'Détail (ex. 100 ml, parfum original, livraison possible)';
+    }
   };
-  catSel.addEventListener('change', syncCat);
-  syncCat();
+  typeSel.addEventListener('change', syncType);
+  syncType();
 
   let imageDataUrl = '';
   document.querySelector('#nl-photo').addEventListener('change', (e) => {
@@ -436,9 +482,12 @@ function openCreateListingModal(merchant, meta, onCreated) {
     btn.textContent = 'Publication en cours…';
 
     try {
-      const category = catSel.value;
+      const subcat = typeSel.value;
+      const isFood = ['maquis', 'restaurant', 'garba_grillades'].includes(subcat);
+      const usesSizes = subcat === 'chaussures' || subcat === 'habillement';
       const body = {
-        category,
+        category: isFood ? 'repas' : 'chaussures',
+        subcategory: subcat,
         commune: document.querySelector('#nl-commune').value,
         title: document.querySelector('#nl-title').value,
         price_xof: Number(document.querySelector('#nl-price').value),
@@ -447,7 +496,7 @@ function openCreateListingModal(merchant, meta, onCreated) {
         image_data_url: imageDataUrl || undefined,
       };
 
-      if (category === 'chaussures') {
+      if (usesSizes) {
         const sizes = {};
         const raw = document.querySelector('#nl-sizes').value;
         for (const pair of raw.split(',')) {
@@ -479,8 +528,8 @@ function renderMerchantAuthView(root, state) {
     <div class="container section-page">
       <div class="page-header">
         <div>
-          <h1>Espace Maquis & Boutiques - Côte d’Ivoire</h1>
-          <p>À Abidjan, Toumodi, Yamoussoukro, Bouaké, San-Pédro ou ailleurs en Côte d’Ivoire : publiez vos plats du jour ou vos pointures en stock. 14 jours gratuits, puis abonnement Mobile Money.</p>
+          <h1>Espace Commerçants - Côte d’Ivoire</h1>
+          <p>Restaurants, maquis, vendeurs de chaussures, habillement, parfums ou accessoires partout en Côte d’Ivoire : publiez vos articles en stock et recevez des réservations. 14 jours gratuits.</p>
         </div>
       </div>
 
@@ -522,8 +571,8 @@ function renderMerchantAuthView(root, state) {
             <div class="field">
               <label for="reg-vertical">Activité principale</label>
               <select id="reg-vertical" class="select">
-                <option value="repas">Maquis / Restaurant</option>
-                <option value="chaussures">Boutique Chaussures</option>
+                <option value="repas">Restaurant / Maquis / Grillades</option>
+                <option value="chaussures">Mode, Chaussures, Parfums & Boutique</option>
                 <option value="mixte">Les deux</option>
               </select>
             </div>
