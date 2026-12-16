@@ -1,4 +1,4 @@
-import { api, escapeHtml, formatDate, formatXof, refreshAuthAndRoute, showToast, statusBadgeHtml } from '../app.js';
+import { api, escapeHtml, formatDate, formatXof, refreshAuthAndRoute, showToast, statusBadgeHtml } from '../app.js?v=3dfood1';
 
 export async function renderAdminView(root, state) {
   if (!state.user || state.user.role !== 'admin') {

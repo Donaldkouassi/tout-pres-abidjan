@@ -10,7 +10,7 @@ import {
   renderLocationOptions,
   showToast,
   toggleFavorite,
-} from '../app.js';
+} from '../app.js?v=3dfood1';
 
 const catalogState = {
   subcategory: 'all',

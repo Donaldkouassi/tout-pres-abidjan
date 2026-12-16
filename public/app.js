@@ -1,7 +1,7 @@
-import { renderCatalogView } from './components/catalog.js';
-import { renderMerchantView } from './components/merchant.js';
-import { renderBillingView, renderPublicRenewalView } from './components/billing.js';
-import { renderAdminView } from './components/admin.js';
+import { renderCatalogView } from './components/catalog.js?v=3dfood1';
+import { renderMerchantView } from './components/merchant.js?v=3dfood1';
+import { renderBillingView, renderPublicRenewalView } from './components/billing.js?v=3dfood1';
+import { renderAdminView } from './components/admin.js?v=3dfood1';
 
 const FAV_STORAGE_KEY = 'toutpres_abidjan_favorites_v1';
 

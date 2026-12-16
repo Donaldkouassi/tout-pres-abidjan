@@ -33,7 +33,8 @@ function serveStaticFile(res, baseDir, relPath) {
   const ext = path.extname(fullPath).toLowerCase();
   res.statusCode = 200;
   res.setHeader('Content-Type', MIME_TYPES[ext] || 'application/octet-stream');
-  res.setHeader('Cache-Control', ext === '.html' ? 'no-cache' : 'public, max-age=3600');
+  const isCode = ['.html', '.js', '.css', '.json'].includes(ext);
+  res.setHeader('Cache-Control', isCode ? 'no-cache, must-revalidate' : 'public, max-age=86400');
   fs.createReadStream(fullPath).pipe(res);
   return true;
 }

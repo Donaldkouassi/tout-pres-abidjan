@@ -8,7 +8,7 @@ import {
   refreshAuthAndRoute,
   showToast,
   statusBadgeHtml,
-} from '../app.js';
+} from '../app.js?v=3dfood1';
 
 export async function renderBillingView(root, state) {
   const paidPlans = (state.meta?.plans || []).filter((p) => p.priceXof > 0);
