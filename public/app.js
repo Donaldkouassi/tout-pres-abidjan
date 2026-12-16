@@ -1,8 +1,8 @@
-import { renderCatalogView } from './components/catalog.js?v=3dfood3';
-import { renderMerchantView } from './components/merchant.js?v=3dfood3';
-import { renderBillingView, renderPublicRenewalView } from './components/billing.js?v=3dfood3';
-import { renderAdminView } from './components/admin.js?v=3dfood3';
-import { renderLegalView } from './components/legal.js?v=3dfood3';
+import { renderCatalogView } from './components/catalog.js?v=3dfood4';
+import { renderMerchantView } from './components/merchant.js?v=3dfood4';
+import { renderBillingView, renderPublicRenewalView } from './components/billing.js?v=3dfood4';
+import { renderAdminView } from './components/admin.js?v=3dfood4';
+import { renderLegalView } from './components/legal.js?v=3dfood4';
 
 const FAV_STORAGE_KEY = 'toutpres_abidjan_favorites_v1';
 

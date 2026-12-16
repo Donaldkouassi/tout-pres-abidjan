@@ -10,8 +10,8 @@ import {
   renderLocationOptions,
   showToast,
   statusBadgeHtml,
-} from '../app.js?v=3dfood3';
-import { openMobileMoneyCheckoutModal } from './billing.js?v=3dfood3';
+} from '../app.js?v=3dfood4';
+import { openMobileMoneyCheckoutModal } from './billing.js?v=3dfood4';
 
 let merchantTab = 'listings';
 
@@ -488,7 +488,7 @@ function renderMerchantAuthView(root, state) {
         </div>
 
         <div class="panel">
-          <h2>Inscrire mon maquis ou restaurant (14j gratuits)</h2>
+          <h2>Inscrire mon maquis (14j gratuits)</h2>
           <form id="register-form" class="form-grid" autocomplete="off">
             <div class="field form-full">
               <label for="reg-biz">Nom du maquis ou restaurant</label>
@@ -528,7 +528,7 @@ function renderMerchantAuthView(root, state) {
               <input id="reg-pass" class="input" type="password" autocomplete="new-password" minlength="6" required />
             </div>
             <div class="form-full">
-              <button type="submit" class="btn btn-lagoon btn-lg btn-block">Créer mon espace & démarrer l’essai 14 jours</button>
+              <button type="submit" class="btn btn-lagoon btn-lg btn-block">Créer mon espace (14j gratuits)</button>
               <p style="font-size:11.5px; color:var(--ink-muted); margin:8px 0 0;">
                 En créant votre espace, vous acceptez nos <a href="#/cgu" style="text-decoration:underline;">CGU</a> et notre <a href="#/confidentialite" style="text-decoration:underline;">politique de confidentialité (Loi 2013-450 / ARTCI)</a>.
               </p>
