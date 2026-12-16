@@ -1,0 +1,10 @@
+{
+  "name": "Tout Près Abidjan",
+  "short_name": "Tout Près",
+  "description": "Trouvez votre repas du jour en maquis ou vos chaussures à votre pointure à Abidjan selon votre budget.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF7F2",
+  "theme_color": "#D9531E",
+  "lang": "fr-CI"
+}

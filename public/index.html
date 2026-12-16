@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tout Près Abidjan — Repas de quartier & Chaussures à ta pointure</title>
+  <meta name="description" content="Trouvez et réservez votre plat du jour en maquis ou vos chaussures disponibles à votre pointure à Abidjan selon votre quartier et votre budget en F CFA." />
+  <meta name="theme-color" content="#D9531E" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <a href="#/" class="brand" data-nav="catalog">
+          <span class="brand-mark" aria-hidden="true">TP</span>
+          <span class="brand-text">
+            <strong>Tout Près</strong>
+            <small>Abidjan • CI</small>
+          </span>
+        </a>
+
+        <nav class="main-nav" id="main-nav" aria-label="Navigation principale">
+          <a href="#/" class="nav-link" data-route="catalog">Découvrir</a>
+          <a href="#/marchand" class="nav-link" data-route="merchant">Espace Commerçant</a>
+          <a href="#/abonnement" class="nav-link" data-route="billing">Mobile Money</a>
+          <a href="#/admin" class="nav-link" data-route="admin">Admin</a>
+        </nav>
+
+        <div class="topbar-actions" id="topbar-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-lookup-code">
+            Suivre un code
+          </button>
+          <div id="auth-pill"></div>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="main-content"></main>
+
+    <footer class="footer">
+      <div class="container footer-inner">
+        <div>
+          <strong>Tout Près Abidjan</strong> — Repas du jour en maquis & Chaussures disponibles à ta pointure.
+          <div class="footer-sub">Paiements commerçants sécurisés via Wave, Orange Money, MTN MoMo & Moov Money (XOF).</div>
+        </div>
+        <div class="footer-links">
+          <a href="#/">Rechercher</a>
+          <a href="#/marchand">Devenir commerçant</a>
+          <a href="#/abonnement">Tarifs F CFA</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Global modal container -->
+  <div id="modal-root" class="modal-backdrop hidden" role="dialog" aria-modal="true"></div>
+
+  <!-- Toast notifications -->
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

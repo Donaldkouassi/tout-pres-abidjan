@@ -1,0 +1,15 @@
+{
+  "name": "tout-pres-abidjan",
+  "version": "1.0.0",
+  "description": "SaaS local d'Abidjan : recherche et réservation de repas (maquis) et chaussures par pointure, avec abonnements Mobile Money (Wave, Orange Money, MTN MoMo, Moov Money).",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "seed": "node src/db/seed.js",
+    "test": "node --test tests/api.test.js"
+  }
+}

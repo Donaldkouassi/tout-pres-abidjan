@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: tout-pres-abidjan
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: PAYMENT_MODE
+        value: direct
+      - key: DIRECT_OWNER_NAME
+        value: Donald — Tout Près Abidjan
+      - key: DIRECT_WAVE_NUMBER
+        value: 07 78 63 98 67
+      - key: DIRECT_ORANGE_NUMBER
+        value: 07 78 63 98 67
+      - key: DIRECT_WHATSAPP_NUMBER
+        value: +2250778639867
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: WEBHOOK_SECRET
+        generateValue: true
