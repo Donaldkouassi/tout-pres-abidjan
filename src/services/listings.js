@@ -13,21 +13,7 @@ function inferSubcategory(row, details) {
 
 function formatListingRow(row) {
   const details = safeParseJson(row.details_json, {});
-  const sizes = safeParseJson(row.sizes_json, {});
   const subcategory = inferSubcategory(row, details);
-  const sizeOrder = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', 'TU', 'UNIQUE'];
-  const availableSizes = Object.entries(sizes)
-    .filter(([, qty]) => Number(qty) > 0)
-    .map(([size, qty]) => ({ size, qty: Number(qty) }))
-    .sort((a, b) => {
-      const na = Number(a.size);
-      const nb = Number(b.size);
-      if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb;
-      const ia = sizeOrder.indexOf(a.size.toUpperCase());
-      const ib = sizeOrder.indexOf(b.size.toUpperCase());
-      if (ia !== -1 && ib !== -1) return ia - ib;
-      return a.size.localeCompare(b.size);
-    });
 
   return {
     id: row.id,
@@ -42,8 +28,6 @@ function formatListingRow(row) {
     image_url: row.image_url,
     details,
     stock_total: row.stock_total,
-    sizes,
-    available_sizes: availableSizes,
     pickup_until: row.pickup_until,
     is_available: Boolean(row.is_available) && row.stock_total > 0,
     confirmed_at: row.confirmed_at,
@@ -67,15 +51,6 @@ export async function searchListings(store, filters = {}) {
   if (filters.subcategory && filters.subcategory !== 'all') {
     const targetSub = String(filters.subcategory).trim().toLowerCase();
     results = results.filter((item) => item.subcategory === targetSub);
-  }
-
-  if (filters.size && String(filters.size).trim()) {
-    const targetSize = String(filters.size).trim().toUpperCase();
-    results = results.filter((item) => {
-      return Object.entries(item.sizes || {}).some(
-        ([k, qty]) => k.toUpperCase() === targetSize && Number(qty) > 0
-      );
-    });
   }
 
   return results;

@@ -290,4 +290,19 @@ describe('Tout Près Côte d’Ivoire - API 100 % Restaurants & Maquis + Mobile 
     assert.equal(approved.data.payment.status, 'paid');
     assert.equal(approved.data.subscription.status, 'active');
   });
+
+  it('refuse strictement /api/billing/sandbox/simulate (HTTP 403) en mode direct et nettoie l’API publique', async () => {
+    const simAttempt = await reqJson('/api/billing/sandbox/simulate', {
+      method: 'POST',
+      body: { external_ref: 'TPCI-FAKE-123', outcome: 'paid' },
+    });
+    assert.equal(simAttempt.status, 403);
+
+    const meta = await reqJson('/api/meta');
+    assert.equal('chaussures_count' in meta.data.stats, false);
+
+    const listings = await reqJson('/api/listings?category=repas');
+    assert.equal('sizes' in listings.data.listings[0], false);
+    assert.equal('available_sizes' in listings.data.listings[0], false);
+  });
 });

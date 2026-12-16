@@ -1,7 +1,8 @@
-import { renderCatalogView } from './components/catalog.js?v=3dfood1';
-import { renderMerchantView } from './components/merchant.js?v=3dfood1';
-import { renderBillingView, renderPublicRenewalView } from './components/billing.js?v=3dfood1';
-import { renderAdminView } from './components/admin.js?v=3dfood1';
+import { renderCatalogView } from './components/catalog.js?v=3dfood2';
+import { renderMerchantView } from './components/merchant.js?v=3dfood2';
+import { renderBillingView, renderPublicRenewalView } from './components/billing.js?v=3dfood2';
+import { renderAdminView } from './components/admin.js?v=3dfood2';
+import { renderLegalView } from './components/legal.js?v=3dfood2';
 
 const FAV_STORAGE_KEY = 'toutpres_abidjan_favorites_v1';
 
@@ -79,10 +80,38 @@ export function formatXof(amount) {
   return `${Number(amount || 0).toLocaleString('fr-FR')} F CFA`;
 }
 
-export function renderLocationOptions(meta, selectedValue = '', includeAll = false) {
+export function renderLocationOptions(meta, selectedValue = '', includeAll = false, activeCounts = null) {
   const abidjan = meta?.abidjanCommunes || meta?.communes || [];
   const interior = meta?.interiorCities || [];
   let html = '';
+
+  // When activeCounts is passed (public storefront), prioritize active zones and clearly mark upcoming ones
+  if (activeCounts && typeof activeCounts === 'object') {
+    const activeNames = Object.keys(activeCounts).sort((a, b) => (activeCounts[b] || 0) - (activeCounts[a] || 0));
+    if (includeAll) {
+      html += `<option value="all" ${selectedValue === 'all' || !selectedValue ? 'selected' : ''}>Toutes les zones actives</option>`;
+    }
+    if (activeNames.length > 0) {
+      html += `<optgroup label="Zones actives maintenant">`;
+      html += activeNames
+        .map(
+          (c) =>
+            `<option value="${escapeHtml(c)}" ${selectedValue === c ? 'selected' : ''}>${escapeHtml(c)} (${activeCounts[c]})</option>`
+        )
+        .join('');
+      html += `</optgroup>`;
+    }
+    const upcoming = [...abidjan, ...interior].filter((c) => !activeCounts[c]);
+    if (upcoming.length > 0) {
+      html += `<optgroup label="Bientôt disponibles (restaurateurs bienvenus)">`;
+      html += upcoming
+        .map((c) => `<option value="${escapeHtml(c)}" disabled>${escapeHtml(c)} (bientôt)</option>`)
+        .join('');
+      html += `</optgroup>`;
+    }
+    return html;
+  }
+
   if (includeAll) {
     html += `<option value="all" ${selectedValue === 'all' || !selectedValue ? 'selected' : ''}>Toute la Côte d’Ivoire</option>`;
   }
@@ -261,6 +290,19 @@ async function router() {
   document.querySelectorAll('.nav-link').forEach((link) => {
     link.classList.toggle('active', link.dataset.route === activeRoute);
   });
+
+  if (cleanHash.startsWith('#/confidentialite')) {
+    renderLegalView(main, 'confidentialite');
+    return;
+  }
+  if (cleanHash.startsWith('#/cgu')) {
+    renderLegalView(main, 'cgu');
+    return;
+  }
+  if (cleanHash.startsWith('#/mentions-legales')) {
+    renderLegalView(main, 'mentions');
+    return;
+  }
 
   if (cleanHash.startsWith('#/renouveler/')) {
     const token = cleanHash.slice('#/renouveler/'.length).trim();

@@ -10,7 +10,7 @@ import {
   renderLocationOptions,
   showToast,
   toggleFavorite,
-} from '../app.js?v=3dfood1';
+} from '../app.js?v=3dfood2';
 
 const catalogState = {
   subcategory: 'all',
@@ -79,31 +79,14 @@ export async function renderCatalogView(root, meta) {
     subCounts[sc] = (subCounts[sc] || 0) + 1;
   }
 
-  const featuredStrip = [
-    ...new Set([
-      ...Object.keys(communeCounts),
-      'Deux-Plateaux',
-      'Cocody',
-      'Plateau',
-      'Marcory',
-      'Yopougon',
-      'Toumodi',
-      'Yamoussoukro',
-      'Bouaké',
-      'Grand-Bassam',
-      'San-Pédro',
-      'Daloa',
-      'Korhogo',
-      ...abidjanList.slice(0, 5),
-      ...interiorList.slice(0, 5),
-    ]),
-  ];
+  const allAreDemo = catalogState.allDishes.length > 0 && catalogState.allDishes.every((d) => d.details?.isDemo);
+  const activeZones = Object.keys(communeCounts).sort((a, b) => (communeCounts[b] || 0) - (communeCounts[a] || 0));
 
   const showcaseDishes = catalogState.allDishes.slice(0, 6);
   if (catalogState.carouselIdx >= showcaseDishes.length) {
     catalogState.carouselIdx = 0;
   }
-  const activeCitiesCount = Math.max(1, Object.keys(communeCounts).length);
+  const activeCitiesCount = activeZones.length;
   const favCount = getFavorites().length;
 
   root.innerHTML = `
@@ -113,7 +96,11 @@ export async function renderCatalogView(root, meta) {
           <div>
             <div class="hero-kicker-dark">
               <span class="live-dot"></span>
-              En direct en Côte d’Ivoire - Plats confirmés aujourd’hui
+              ${
+                allAreDemo
+                  ? 'Pré-lancement Côte d’Ivoire - Aperçu des menus (Restaurateurs bienvenus)'
+                  : 'En direct en Côte d’Ivoire - Plats confirmés aujourd’hui'
+              }
             </div>
             <h1>Tu as quel budget ? Trouve <em>où manger tout près</em> maintenant.</h1>
             <p class="hero-sub-dark">
@@ -139,7 +126,7 @@ export async function renderCatalogView(root, meta) {
                   placeholder="Ex. 2000 F CFA"
                 />
                 <select id="hero-commune-select" class="budget-dark-select">
-                  ${renderLocationOptions(meta, catalogState.commune, true)}
+                  ${renderLocationOptions(meta, catalogState.commune, true, communeCounts)}
                 </select>
               </div>
 
@@ -274,7 +261,7 @@ export async function renderCatalogView(root, meta) {
             <div class="search-cell">
               <label for="filter-commune">Ville / Commune</label>
               <select id="filter-commune" class="search-inline-select">
-                ${renderLocationOptions(meta, catalogState.commune, true)}
+                ${renderLocationOptions(meta, catalogState.commune, true, communeCounts)}
               </select>
             </div>
 
@@ -317,21 +304,39 @@ export async function renderCatalogView(root, meta) {
       <div class="container">
         <div class="commune-bar-inner" id="commune-strip">
           <button type="button" class="commune-btn ${catalogState.commune === 'all' ? 'active' : ''}" data-cstrip="all">
-            Toute la Côte d’Ivoire <span class="c-cnt">(${catalogState.allDishes.length})</span>
+            Toutes les zones actives <span class="c-cnt">(${catalogState.allDishes.length})</span>
           </button>
-          ${featuredStrip
+          ${activeZones
             .map((c) => {
               const cnt = communeCounts[c] || 0;
               return `
               <button type="button" class="commune-btn ${catalogState.commune === c ? 'active' : ''}" data-cstrip="${escapeHtml(c)}">
-                ${escapeHtml(c)}${cnt > 0 ? ` <span class="c-cnt">(${cnt})</span>` : ''}
+                ${escapeHtml(c)} <span class="c-cnt">(${cnt})</span>
               </button>
             `;
             })
             .join('')}
+          <a href="#/marchand" class="commune-btn" style="color:var(--accent); font-weight:700;">
+            + Ouvrir ma ville / commune
+          </a>
         </div>
       </div>
     </div>
+
+    ${
+      allAreDemo
+        ? `
+      <div class="container" style="margin-top:16px;">
+        <div class="banner banner-warning" style="margin-bottom:0;">
+          <div>
+            <strong>Mode aperçu avant ouverture officielle :</strong> les plats ci-dessous sont des exemples fictifs de démonstration. Ne vous déplacez pas vers ces adresses tant que les vrais maquis partenaires ne sont pas publiés.
+          </div>
+          <a href="#/marchand" class="btn btn-accent btn-sm">Restaurateur ? Publiez votre vrai menu (14j gratuits)</a>
+        </div>
+      </div>
+    `
+        : ''
+    }
 
     <section class="container">
       <div class="results-header">
@@ -729,10 +734,14 @@ function renderDishCard(item, isFav, index) {
         <img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.title)}" loading="lazy" />
         <div class="card-glare"></div>
         <div class="card-overlay-top">
-          <span class="fresh-tag">
-            <span class="live-dot" style="width:6px;height:6px;box-shadow:none;"></span>
-            Confirmé ${escapeHtml(freshLabel)}
-          </span>
+          ${
+            isDemo
+              ? `<span class="fresh-tag" style="background:rgba(178,115,11,0.92);">Aperçu démo (fictif)</span>`
+              : `<span class="fresh-tag">
+                  <span class="live-dot" style="width:6px;height:6px;box-shadow:none;"></span>
+                  Confirmé ${escapeHtml(freshLabel)}
+                </span>`
+          }
           <button type="button" class="fav-btn ${isFav ? 'active' : ''}" data-fav-id="${item.id}" aria-label="Sauvegarder en favori">
             ${isFav ? ICONS.heartFilled : ICONS.heart}
           </button>
@@ -784,8 +793,8 @@ function renderDishCard(item, isFav, index) {
         </div>
 
         <div class="card-footer">
-          <button type="button" class="btn btn-primary" style="flex:1;" data-reserve-id="${item.id}">
-            Réserver ma portion
+          <button type="button" class="btn ${isDemo ? 'btn-secondary' : 'btn-primary'}" style="flex:1;" data-reserve-id="${item.id}">
+            ${isDemo ? 'Voir l’aperçu démo' : 'Réserver ma portion'}
           </button>
           <a
             href="https://wa.me/?text=${encodeURIComponent(
@@ -847,6 +856,31 @@ function openQuickViewModal(item, onSuccess) {
 }
 
 function openReservationModal(listing, onSuccess) {
+  if (listing.details?.isDemo) {
+    openModal(
+      'Plat de démonstration (aperçu)',
+      `
+      <div class="banner banner-warning" style="margin-bottom:14px;">
+        <div>
+          <strong>Ceci est un exemple fictif</strong> pour montrer comment fonctionne la réservation sur Tout Près. Ne vous déplacez pas à cette adresse.
+        </div>
+      </div>
+      <p style="font-size:14px; color:var(--ink-secondary); margin-top:0;">
+        Dès que nos premiers maquis et restaurants partenaires publient leurs vrais plats du jour dans votre quartier, vous pourrez réserver votre portion ici en 10 secondes et recevoir votre code de retrait WhatsApp.
+      </p>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <a href="#/marchand" class="btn btn-accent btn-lg btn-block" id="btn-demo-go-merchant">
+          Vous tenez un maquis ou restaurant ? Publiez gratuitement (14j)
+        </a>
+        <button type="button" class="btn btn-secondary btn-block" id="btn-demo-close">Fermer</button>
+      </div>
+    `
+    );
+    document.querySelector('#btn-demo-go-merchant')?.addEventListener('click', closeModal);
+    document.querySelector('#btn-demo-close')?.addEventListener('click', closeModal);
+    return;
+  }
+
   openModal(
     'Réserver votre portion',
     `
@@ -885,12 +919,15 @@ function openReservationModal(listing, onSuccess) {
         <input id="res-note" class="input" type="text" placeholder="Ex. Sur place ou à emporter, peu de piment..." />
       </div>
 
-      <div class="form-full" style="display:flex; justify-content:space-between; align-items:center; padding-top:8px; border-top:1px solid var(--border);">
+      <div class="form-full" style="display:flex; justify-content:space-between; align-items:center; padding-top:8px; border-top:1px solid var(--border); gap:10px; flex-wrap:wrap;">
         <div>
           <span style="font-size:11.5px; color:var(--ink-muted); display:block;">À régler sur place au maquis</span>
           <strong id="res-total" style="font-size:18px; color:var(--ink);">${formatXof(listing.price_xof)}</strong>
         </div>
         <button type="submit" class="btn btn-accent btn-lg" id="btn-confirm-res">Confirmer la réservation</button>
+      </div>
+      <div class="form-full" style="font-size:11.5px; color:var(--ink-muted);">
+        En réservant, vous acceptez nos <a href="#/cgu" style="text-decoration:underline;">CGU</a> et notre <a href="#/confidentialite" style="text-decoration:underline;">politique de confidentialité (Loi 2013-450 / ARTCI)</a>.
       </div>
     </form>
   `

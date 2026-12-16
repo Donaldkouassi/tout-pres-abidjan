@@ -67,8 +67,6 @@ export function createSqliteStore({ dbPath, autoSeed = true } = {}) {
           `SELECT
              (SELECT COUNT(*) FROM listings l JOIN subscriptions s ON s.merchant_id = l.merchant_id
               WHERE l.category = 'repas' AND l.is_available = 1 AND l.stock_total > 0 AND s.status IN ('trial','active','past_due')) AS repas_count,
-             (SELECT COUNT(*) FROM listings l JOIN subscriptions s ON s.merchant_id = l.merchant_id
-              WHERE l.category = 'chaussures' AND l.is_available = 1 AND l.stock_total > 0 AND s.status IN ('trial','active','past_due')) AS chaussures_count,
              (SELECT COUNT(*) FROM merchants m JOIN subscriptions s ON s.merchant_id = m.id
               WHERE s.status IN ('trial','active','past_due')) AS active_merchants,
              (SELECT COUNT(*) FROM reservations WHERE status != 'canceled') AS total_reservations`

@@ -127,17 +127,14 @@ export function createSupabaseStore({ url, secretKey }) {
       );
 
       let repas_count = 0;
-      let chaussures_count = 0;
       for (const l of listings) {
-        if (l.is_available && l.stock_total > 0 && activeMerchantIds.has(l.merchant_id)) {
-          if (l.category === 'repas') repas_count += 1;
-          else if (l.category === 'chaussures') chaussures_count += 1;
+        if (l.is_available && l.stock_total > 0 && activeMerchantIds.has(l.merchant_id) && l.category === 'repas') {
+          repas_count += 1;
         }
       }
 
       return {
         repas_count,
-        chaussures_count,
         active_merchants: activeMerchantIds.size,
         total_reservations: reservations.filter((r) => r.status !== 'canceled').length,
       };

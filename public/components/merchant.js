@@ -10,8 +10,8 @@ import {
   renderLocationOptions,
   showToast,
   statusBadgeHtml,
-} from '../app.js?v=3dfood1';
-import { openMobileMoneyCheckoutModal } from './billing.js?v=3dfood1';
+} from '../app.js?v=3dfood2';
+import { openMobileMoneyCheckoutModal } from './billing.js?v=3dfood2';
 
 let merchantTab = 'listings';
 
@@ -405,14 +405,18 @@ function openCreateListingModal(merchant, meta, onCreated) {
   );
 
   let imageDataUrl = '';
-  document.querySelector('#nl-photo').addEventListener('change', (e) => {
+  document.querySelector('#nl-photo').addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      imageDataUrl = String(reader.result || '');
-    };
-    reader.readAsDataURL(file);
+    try {
+      imageDataUrl = await compressImageToJpegDataUrl(file, 800, 0.74);
+    } catch {
+      const reader = new FileReader();
+      reader.onload = () => {
+        imageDataUrl = String(reader.result || '');
+      };
+      reader.readAsDataURL(file);
+    }
   });
 
   document.querySelector('#create-listing-form').addEventListener('submit', async (e) => {
@@ -485,7 +489,7 @@ function renderMerchantAuthView(root, state) {
 
         <div class="panel">
           <h2>Inscrire mon maquis ou restaurant (14j gratuits)</h2>
-          <form id="register-form" class="form-grid">
+          <form id="register-form" class="form-grid" autocomplete="off">
             <div class="field form-full">
               <label for="reg-biz">Nom du maquis ou restaurant</label>
               <input id="reg-biz" class="input" type="text" placeholder="Ex. Maquis Le Baobab Toumodi ou Chez Tantie Awa" required />
@@ -517,14 +521,17 @@ function renderMerchantAuthView(root, state) {
             </div>
             <div class="field">
               <label for="reg-email">Email de connexion</label>
-              <input id="reg-email" class="input" type="email" placeholder="contact@moncommerce.ci" required />
+              <input id="reg-email" class="input" type="email" autocomplete="email" placeholder="contact@monmaquis.ci" required />
             </div>
             <div class="field">
               <label for="reg-pass">Mot de passe (min 6 car.)</label>
-              <input id="reg-pass" class="input" type="password" minlength="6" required />
+              <input id="reg-pass" class="input" type="password" autocomplete="new-password" minlength="6" required />
             </div>
             <div class="form-full">
               <button type="submit" class="btn btn-lagoon btn-lg btn-block">Créer mon espace & démarrer l’essai 14 jours</button>
+              <p style="font-size:11.5px; color:var(--ink-muted); margin:8px 0 0;">
+                En créant votre espace, vous acceptez nos <a href="#/cgu" style="text-decoration:underline;">CGU</a> et notre <a href="#/confidentialite" style="text-decoration:underline;">politique de confidentialité (Loi 2013-450 / ARTCI)</a>.
+              </p>
             </div>
           </form>
         </div>
@@ -568,5 +575,34 @@ function renderMerchantAuthView(root, state) {
     } catch (err) {
       showToast(err.message, 'error');
     }
+  });
+}
+
+function compressImageToJpegDataUrl(file, maxWidth = 800, quality = 0.74) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      } catch (err) {
+        URL.revokeObjectURL(url);
+        reject(err);
+      }
+    };
+    img.onerror = (err) => {
+      URL.revokeObjectURL(url);
+      reject(err);
+    };
+    img.src = url;
   });
 }
