@@ -32,7 +32,13 @@ export const CONFIG = {
   port: Number(process.env.PORT || 3000),
   host: process.env.HOST || '0.0.0.0',
   appUrl: process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${process.env.PORT || 3000}`,
+  // Base de données SQLite locale (utilisée si SUPABASE_URL n'est pas configuré)
   dbPath: path.resolve(ROOT_DIR, process.env.DB_PATH || './data/toutpres.db'),
+  supabase: {
+    url: (process.env.SUPABASE_URL || '').replace(/\/+$/, ''),
+    secretKey: process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '',
+    storageBucket: process.env.SUPABASE_STORAGE_BUCKET || 'product-images',
+  },
   uploadsDir: path.join(ROOT_DIR, 'data', 'uploads'),
   publicDir: path.join(ROOT_DIR, 'public'),
   sessionSecret: process.env.SESSION_SECRET || 'tout-pres-abidjan-dev-session-secret-2026',

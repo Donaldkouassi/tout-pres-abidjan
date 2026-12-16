@@ -46,11 +46,17 @@ L'application s'ouvre sur `http://127.0.0.1:3000`.
    ```
    *(En mode `cinetpay`, si `WAVE_API_KEY` est également renseigné, les paiements Wave passent automatiquement en direct via Wave Business et les autres opérateurs via CinetPay.)*
 
-## Déploiement en ligne (Railway, Render, Fly.io ou VPS)
+## Déploiement en ligne gratuit (Render + Supabase persistant à 100 %)
 
-Le projet inclut un `Dockerfile` prêt pour la production :
-- Montez un volume persistant sur `/app/data` (pour conserver la base SQLite `toutpres.db` et les photos dans `uploads/`).
-- Définissez `APP_URL`, `SESSION_SECRET`, `WEBHOOK_SECRET` et vos clés `CINETPAY_*` / `WAVE_*`.
+Le projet est déjà relié à ton projet Supabase **`tout-pres-abidjan`** (`https://sslfridknpjmldhnartx.supabase.co`, région `eu-central-1` / Francfort) :
+- **Base PostgreSQL persistante** (tables + RLS strict + fonctions atomiques `FOR UPDATE` + données d'exemple déjà en place).
+- **Supabase Storage (`product-images`)** : les photos uploadées par les commerçants sont hébergées durablement sur le CDN Supabase.
+
+Pour déployer sur **Render.com (0 F CFA, sans carte bancaire)** :
+1. Pousse ce dépôt sur GitHub (`git push -u origin main`).
+2. Sur https://dashboard.render.com → **New + → Blueprint** → sélectionne `tout-pres-abidjan`.
+3. Render lit [render.yaml](render.yaml) automatiquement et te demande une seule clé secrète : **`SUPABASE_SECRET_KEY`** (à copier depuis https://supabase.com/dashboard/project/sslfridknpjmldhnartx/settings/api-keys — onglet *API Keys → Secret key* ou *Legacy service_role key*).
+4. Clique **Apply** → ton SaaS est en ligne avec 100 % de persistance cloud !
 
 ## Tests automatisés
 

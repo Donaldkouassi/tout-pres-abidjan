@@ -1,6 +1,5 @@
 import crypto from 'node:crypto';
 import { CONFIG, MOBILE_MONEY_OPERATORS, SUBSCRIPTION_PLANS, formatXof } from '../config.js';
-import { withTransaction } from '../db/database.js';
 import { HttpError, formatWhatsAppUrl, isValidIvorianMobile, normalizeIvorianPhone } from '../lib/http.js';
 import { getPaymentProvider } from '../payments/index.js';
 
@@ -8,33 +7,26 @@ export function addDays(baseDate, days) {
   return new Date(baseDate.getTime() + days * 24 * 60 * 60 * 1000);
 }
 
-export function syncSubscriptionStates(db) {
-  const nowIso = new Date().toISOString();
-  db.prepare(
-    `UPDATE subscriptions
-     SET status = 'past_due', updated_at = datetime('now')
-     WHERE status IN ('trial', 'active') AND current_period_end < ?`
-  ).run(nowIso);
-
-  db.prepare(
-    `UPDATE subscriptions
-     SET status = 'suspended', updated_at = datetime('now')
-     WHERE status = 'past_due' AND grace_period_end < ?`
-  ).run(nowIso);
+export function safeParseJson(val, fallback = {}) {
+  if (val && typeof val === 'object') return val;
+  try {
+    return JSON.parse(val || '{}');
+  } catch {
+    return fallback;
+  }
 }
 
-export function getMerchantSubscription(db, merchantId) {
-  syncSubscriptionStates(db);
-  const sub = db
-    .prepare(
-      `SELECT s.*, m.business_name, m.commune, m.whatsapp_phone
-       FROM subscriptions s
-       JOIN merchants m ON m.id = s.merchant_id
-       WHERE s.merchant_id = ?`
-    )
-    .get(merchantId);
+export async function syncSubscriptionStates(store) {
+  await store.syncSubscriptionStates();
+}
 
+export async function getMerchantSubscription(store, merchantId) {
+  const sub = await store.getSubscriptionWithMerchantByMerchantId(merchantId);
   if (!sub) return null;
+  return enrichSubscription(sub);
+}
+
+function enrichSubscription(sub) {
   const plan = SUBSCRIPTION_PLANS[sub.plan_code] || SUBSCRIPTION_PLANS.trial;
   const now = Date.now();
   const endMs = new Date(sub.current_period_end).getTime();
@@ -64,8 +56,8 @@ function buildRenewalMessage(sub, plan, renewalUrl, daysRemaining) {
   return `Bonjour ${sub.business_name} 👋\n\nVotre abonnement Tout Près Abidjan expire dans ${Math.max(0, daysRemaining)} jour(s).\n\nRenouvelez sans coupure en Mobile Money (Wave, Orange, MTN, Moov) ici :\n${renewalUrl}`;
 }
 
-export function canMerchantPublish(db, merchantId, excludeListingId = null) {
-  const sub = getMerchantSubscription(db, merchantId);
+export async function canMerchantPublish(store, merchantId, excludeListingId = null) {
+  const sub = await getMerchantSubscription(store, merchantId);
   if (!sub) {
     return { allowed: false, reason: 'Aucun abonnement trouvé pour ce commerce.' };
   }
@@ -76,13 +68,8 @@ export function canMerchantPublish(db, merchantId, excludeListingId = null) {
       subscription: sub,
     };
   }
-  const activeCountRow = excludeListingId
-    ? db
-        .prepare('SELECT COUNT(*) AS count FROM listings WHERE merchant_id = ? AND id != ?')
-        .get(merchantId, excludeListingId)
-    : db.prepare('SELECT COUNT(*) AS count FROM listings WHERE merchant_id = ?').get(merchantId);
-
-  if (!excludeListingId && activeCountRow.count >= sub.plan.maxListings) {
+  const activeCount = await store.countMerchantListings(merchantId, excludeListingId);
+  if (!excludeListingId && activeCount >= sub.plan.maxListings) {
     return {
       allowed: false,
       reason: `Limite atteinte pour le forfait ${sub.plan.name} (${sub.plan.maxListings} offres). Passez au forfait Pro en Mobile Money pour publier davantage.`,
@@ -92,7 +79,7 @@ export function canMerchantPublish(db, merchantId, excludeListingId = null) {
   return { allowed: true, subscription: sub };
 }
 
-export async function initiateMobileMoneyCheckout(db, merchant, { planCode, operator, phoneNumber }) {
+export async function initiateMobileMoneyCheckout(store, merchant, { planCode, operator, phoneNumber }) {
   const plan = SUBSCRIPTION_PLANS[planCode];
   if (!plan || plan.priceXof <= 0) {
     throw new HttpError(400, 'Forfait invalide. Choisissez Starter, Pro Mensuel, Trimestriel ou Annuel.');
@@ -106,7 +93,7 @@ export async function initiateMobileMoneyCheckout(db, merchant, { planCode, oper
     throw new HttpError(400, 'Numéro ivoirien invalide. Exemple : 07 08 11 22 33, 05 04 33 44 55 ou 01 41 55 66 77.');
   }
 
-  const sub = getMerchantSubscription(db, merchant.id);
+  const sub = await getMerchantSubscription(store, merchant.id);
   if (!sub) {
     throw new HttpError(404, 'Abonnement introuvable.');
   }
@@ -124,29 +111,26 @@ export async function initiateMobileMoneyCheckout(db, merchant, { planCode, oper
     merchant,
   });
 
-  const paymentId = db
-    .prepare(
-      `INSERT INTO payments (
-         merchant_id, subscription_id, plan_code, amount_xof, currency, operator, provider,
-         phone_number, external_ref, provider_tx_id, invoice_number, status, checkout_url, metadata_json
-       ) VALUES (?, ?, ?, ?, 'XOF', ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`
-    )
-    .run(
-      merchant.id,
-      sub.id,
-      plan.code,
-      plan.priceXof,
-      operator,
-      checkout.provider,
-      normalizedPhone,
-      externalRef,
-      checkout.providerTxId,
-      invoiceNumber,
-      checkout.checkoutUrl,
-      JSON.stringify({ instructions: checkout.instructions, sandbox: Boolean(checkout.sandbox) })
-    ).lastInsertRowid;
-
-  const payment = db.prepare('SELECT * FROM payments WHERE id = ?').get(paymentId);
+  const payment = await store.createPayment({
+    merchant_id: merchant.id,
+    subscription_id: sub.id,
+    plan_code: plan.code,
+    amount_xof: plan.priceXof,
+    operator,
+    provider: checkout.provider,
+    phone_number: normalizedPhone,
+    external_ref: externalRef,
+    provider_tx_id: checkout.providerTxId,
+    invoice_number: invoiceNumber,
+    status: 'pending',
+    checkout_url: checkout.checkoutUrl,
+    webhook_verified: false,
+    metadata_json: {
+      instructions: checkout.instructions,
+      sandbox: Boolean(checkout.sandbox),
+      direct: Boolean(checkout.direct),
+    },
+  });
 
   return {
     payment,
@@ -156,110 +140,52 @@ export async function initiateMobileMoneyCheckout(db, merchant, { planCode, oper
   };
 }
 
-export function processPaymentWebhook(db, { externalRef, status, providerTxId = null, webhookVerified = true, reason = '' }) {
+export async function processPaymentWebhook(
+  store,
+  { externalRef, status, providerTxId = null, webhookVerified = true, reason = '' }
+) {
   if (!externalRef) {
     throw new HttpError(400, 'Référence transaction manquante (externalRef).');
   }
 
-  return withTransaction(db, () => {
-    const payment = db.prepare('SELECT * FROM payments WHERE external_ref = ?').get(externalRef);
-    if (!payment) {
-      throw new HttpError(404, `Transaction introuvable : ${externalRef}`);
-    }
+  const existing = await store.getPaymentByExternalRef(externalRef);
+  if (!existing) {
+    throw new HttpError(404, `Transaction introuvable : ${externalRef}`);
+  }
+  const plan = SUBSCRIPTION_PLANS[existing.plan_code] || SUBSCRIPTION_PLANS.starter_monthly;
 
-    // Idempotency guard: if already paid, do not double-extend subscription
-    if (payment.status === 'paid') {
-      const subscription = getMerchantSubscription(db, payment.merchant_id);
-      return { payment, subscription, alreadyProcessed: true };
-    }
-
-    const normalizedStatus = ['paid', 'failed', 'canceled'].includes(status) ? status : 'failed';
-
-    if (normalizedStatus !== 'paid') {
-      const meta = safeParseJson(payment.metadata_json, {});
-      meta.reason = reason || (normalizedStatus === 'canceled' ? 'Annulé par le client' : 'Paiement refusé / solde insuffisant');
-
-      db.prepare(
-        `UPDATE payments
-         SET status = ?, provider_tx_id = COALESCE(?, provider_tx_id), webhook_verified = ?, metadata_json = ?
-         WHERE id = ?`
-      ).run(normalizedStatus, providerTxId, webhookVerified ? 1 : 0, JSON.stringify(meta), payment.id);
-
-      const updatedPayment = db.prepare('SELECT * FROM payments WHERE id = ?').get(payment.id);
-      const subscription = getMerchantSubscription(db, payment.merchant_id);
-      return { payment: updatedPayment, subscription, alreadyProcessed: false };
-    }
-
-    // Activate / extend subscription atomically
-    const sub = db.prepare('SELECT * FROM subscriptions WHERE id = ?').get(payment.subscription_id);
-    const plan = SUBSCRIPTION_PLANS[payment.plan_code] || SUBSCRIPTION_PLANS.starter_monthly;
-    const now = new Date();
-    const currentEnd = new Date(sub.current_period_end);
-    // Preserve remaining days when renewing early (except when upgrading from free trial)
-    const anchorDate =
-      sub.status === 'active' && currentEnd.getTime() > now.getTime() ? currentEnd : now;
-
-    const newEnd = addDays(anchorDate, plan.durationDays);
-    const newGraceEnd = addDays(newEnd, CONFIG.gracePeriodDays);
-    const nowIso = now.toISOString();
-
-    db.prepare(
-      `UPDATE payments
-       SET status = 'paid',
-           provider_tx_id = COALESCE(?, provider_tx_id),
-           webhook_verified = ?,
-           paid_at = ?
-       WHERE id = ?`
-    ).run(providerTxId, webhookVerified ? 1 : 0, nowIso, payment.id);
-
-    db.prepare(
-      `UPDATE subscriptions
-       SET plan_code = ?,
-           status = 'active',
-           current_period_start = ?,
-           current_period_end = ?,
-           grace_period_end = ?,
-           updated_at = datetime('now')
-       WHERE id = ?`
-    ).run(plan.code, nowIso, newEnd.toISOString(), newGraceEnd.toISOString(), sub.id);
-
-    const updatedPayment = db.prepare('SELECT * FROM payments WHERE id = ?').get(payment.id);
-    const updatedSub = getMerchantSubscription(db, payment.merchant_id);
-    return { payment: updatedPayment, subscription: updatedSub, alreadyProcessed: false };
+  const result = await store.processPaymentWebhookAtomic({
+    externalRef,
+    status,
+    providerTxId,
+    webhookVerified,
+    reason,
+    durationDays: plan.durationDays,
+    graceDays: CONFIG.gracePeriodDays,
   });
+
+  const subscription = await getMerchantSubscription(store, result.merchantId);
+  return {
+    payment: result.payment,
+    subscription,
+    alreadyProcessed: result.alreadyProcessed,
+  };
 }
 
-export function getRenewalContextByToken(db, renewalToken) {
-  syncSubscriptionStates(db);
-  const row = db
-    .prepare(
-      `SELECT s.*, m.id AS m_id, m.business_name, m.commune, m.whatsapp_phone, m.vertical
-       FROM subscriptions s
-       JOIN merchants m ON m.id = s.merchant_id
-       WHERE s.renewal_token = ?`
-    )
-    .get(renewalToken);
-
+export async function getRenewalContextByToken(store, renewalToken) {
+  const row = await store.getSubscriptionWithMerchantByToken(renewalToken);
   if (!row) {
     throw new HttpError(404, 'Lien de renouvellement invalide ou expiré.');
   }
 
   return {
     merchant: {
-      id: row.m_id,
+      id: row.merchant_id,
       business_name: row.business_name,
       commune: row.commune,
       whatsapp_phone: row.whatsapp_phone,
       vertical: row.vertical,
     },
-    subscription: getMerchantSubscription(db, row.m_id),
+    subscription: enrichSubscription(row),
   };
-}
-
-export function safeParseJson(str, fallback = {}) {
-  try {
-    return JSON.parse(str || '{}');
-  } catch {
-    return fallback;
-  }
 }

@@ -81,7 +81,7 @@ export function clearSessionCookie(res) {
   );
 }
 
-export function getAuthUser(req, db) {
+export async function getAuthUser(req, store) {
   const cookies = parseCookies(req);
   const bearer = req.headers.authorization?.startsWith('Bearer ')
     ? req.headers.authorization.slice(7).trim()
@@ -90,16 +90,7 @@ export function getAuthUser(req, db) {
   const payload = verifyToken(token);
   if (!payload?.userId) return null;
 
-  const user = db
-    .prepare(
-      `SELECT u.id, u.email, u.phone, u.full_name, u.role,
-              m.id AS merchant_id, m.business_name, m.vertical, m.commune, m.whatsapp_phone, m.address, m.landmark, m.description, m.verified
-       FROM users u
-       LEFT JOIN merchants m ON m.user_id = u.id
-       WHERE u.id = ?`
-    )
-    .get(payload.userId);
-  return user || null;
+  return store.findUserWithMerchantById(payload.userId);
 }
 
 export function generateRandomCode(prefix, bytes = 4) {

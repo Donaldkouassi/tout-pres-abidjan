@@ -1,6 +1,6 @@
 import { ABIDJAN_COMMUNES } from '../config.js';
 import { HttpError } from '../lib/http.js';
-import { canMerchantPublish, safeParseJson, syncSubscriptionStates } from './subscriptions.js';
+import { canMerchantPublish, safeParseJson } from './subscriptions.js';
 
 function formatListingRow(row) {
   const details = safeParseJson(row.details_json, {});
@@ -40,59 +40,10 @@ function formatListingRow(row) {
   };
 }
 
-export function searchListings(db, filters = {}) {
-  syncSubscriptionStates(db);
-
-  const conditions = [`s.status IN ('trial', 'active', 'past_due')`];
-  const params = [];
-
-  if (filters.category && ['repas', 'chaussures'].includes(filters.category)) {
-    conditions.push('l.category = ?');
-    params.push(filters.category);
-  }
-  if (filters.commune && filters.commune !== 'all') {
-    conditions.push('LOWER(l.commune) = LOWER(?)');
-    params.push(filters.commune.trim());
-  }
-  if (filters.maxPrice && Number(filters.maxPrice) > 0) {
-    conditions.push('l.price_xof <= ?');
-    params.push(Number(filters.maxPrice));
-  }
-  if (filters.onlyAvailable !== 'false') {
-    conditions.push('l.is_available = 1 AND l.stock_total > 0');
-  }
-  if (filters.q && filters.q.trim()) {
-    const like = `%${filters.q.trim().toLowerCase()}%`;
-    conditions.push(
-      '(LOWER(l.title) LIKE ? OR LOWER(l.description) LIKE ? OR LOWER(l.commune) LIKE ? OR LOWER(m.business_name) LIKE ? OR LOWER(l.details_json) LIKE ?)'
-    );
-    params.push(like, like, like, like, like);
-  }
-
-  let orderBy = `CASE WHEN s.plan_code LIKE 'pro_%' THEN 0 ELSE 1 END ASC, l.confirmed_at DESC`;
-  if (filters.sort === 'price_asc') {
-    orderBy = 'l.price_xof ASC, l.confirmed_at DESC';
-  } else if (filters.sort === 'price_desc') {
-    orderBy = 'l.price_xof DESC, l.confirmed_at DESC';
-  } else if (filters.sort === 'recent') {
-    orderBy = 'l.confirmed_at DESC';
-  }
-
-  const rows = db
-    .prepare(
-      `SELECT l.*, m.business_name, m.commune AS merchant_commune, m.landmark AS merchant_landmark,
-              m.whatsapp_phone, m.verified, s.plan_code
-       FROM listings l
-       JOIN merchants m ON m.id = l.merchant_id
-       JOIN subscriptions s ON s.merchant_id = m.id
-       WHERE ${conditions.join(' AND ')}
-       ORDER BY ${orderBy}`
-    )
-    .all(...params);
-
+export async function searchListings(store, filters = {}) {
+  const rows = await store.searchListings(filters);
   let results = rows.map(formatListingRow);
 
-  // Exact shoe size filter
   if (filters.size && String(filters.size).trim()) {
     const targetSize = String(filters.size).trim();
     results = results.filter((item) => {
@@ -104,24 +55,13 @@ export function searchListings(db, filters = {}) {
   return results;
 }
 
-export function getMerchantListings(db, merchantId) {
-  const rows = db
-    .prepare(
-      `SELECT l.*, m.business_name, m.commune AS merchant_commune, m.landmark AS merchant_landmark,
-              m.whatsapp_phone, m.verified, s.plan_code
-       FROM listings l
-       JOIN merchants m ON m.id = l.merchant_id
-       JOIN subscriptions s ON s.merchant_id = m.id
-       WHERE l.merchant_id = ?
-       ORDER BY l.updated_at DESC, l.id DESC`
-    )
-    .all(merchantId);
-
+export async function getMerchantListings(store, merchantId) {
+  const rows = await store.getMerchantListings(merchantId);
   return rows.map(formatListingRow);
 }
 
-export function createListing(db, merchant, payload) {
-  const gate = canMerchantPublish(db, merchant.id);
+export async function createListing(store, merchant, payload) {
+  const gate = await canMerchantPublish(store, merchant.id);
   if (!gate.allowed) {
     throw new HttpError(402, gate.reason);
   }
@@ -171,115 +111,88 @@ export function createListing(db, merchant, payload) {
   const defaultImage = category === 'repas' ? '/uploads/seed-foutou.jpg' : '/uploads/seed-sneakers.jpg';
   const imageUrl = payload.image_url ? String(payload.image_url).trim() : defaultImage;
 
-  const id = db
-    .prepare(
-      `INSERT INTO listings (
-         merchant_id, category, title, description, price_xof, commune, landmark,
-         image_url, details_json, stock_total, sizes_json, pickup_until, is_available, confirmed_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
-    )
-    .run(
-      merchant.id,
-      category,
-      title,
-      description,
-      priceXof,
-      commune,
-      landmark,
-      imageUrl,
-      JSON.stringify(details),
-      stockTotal,
-      JSON.stringify(sizesObj),
-      pickupUntil,
-      new Date().toISOString()
-    ).lastInsertRowid;
+  const created = await store.createListing({
+    merchant_id: merchant.id,
+    category,
+    title,
+    description,
+    price_xof: priceXof,
+    commune,
+    landmark,
+    image_url: imageUrl,
+    details_json: details,
+    stock_total: stockTotal,
+    sizes_json: sizesObj,
+    pickup_until: pickupUntil,
+  });
 
-  return getListingById(db, id);
+  return formatListingRow(created);
 }
 
-export function getListingById(db, listingId) {
-  const row = db
-    .prepare(
-      `SELECT l.*, m.business_name, m.commune AS merchant_commune, m.landmark AS merchant_landmark,
-              m.whatsapp_phone, m.verified, s.plan_code
-       FROM listings l
-       JOIN merchants m ON m.id = l.merchant_id
-       JOIN subscriptions s ON s.merchant_id = m.id
-       WHERE l.id = ?`
-    )
-    .get(listingId);
-
-  return row ? formatListingRow(row) : null;
-}
-
-export function updateMerchantListing(db, merchantId, listingId, patch) {
-  const existing = db
-    .prepare('SELECT * FROM listings WHERE id = ? AND merchant_id = ?')
-    .get(listingId, merchantId);
-
+export async function updateMerchantListing(store, merchantId, listingId, patch) {
+  const existing = await store.getRawMerchantListing(merchantId, listingId);
   if (!existing) {
     throw new HttpError(404, 'Offre introuvable.');
   }
 
   const nowIso = new Date().toISOString();
 
-  // Quick action: confirm availability today
   if (patch.action === 'confirm_fresh') {
-    db.prepare(
-      `UPDATE listings SET confirmed_at = ?, is_available = CASE WHEN stock_total > 0 THEN 1 ELSE 0 END, updated_at = datetime('now') WHERE id = ?`
-    ).run(nowIso, listingId);
-    return getListingById(db, listingId);
+    const updated = await store.updateListingFields(listingId, {
+      confirmed_at: nowIso,
+      is_available: existing.stock_total > 0,
+    });
+    return formatListingRow(updated);
   }
 
-  // Quick action: mark sold out
   if (patch.action === 'mark_sold_out') {
-    db.prepare(
-      `UPDATE listings SET is_available = 0, updated_at = datetime('now') WHERE id = ?`
-    ).run(listingId);
-    return getListingById(db, listingId);
+    const updated = await store.updateListingFields(listingId, { is_available: false });
+    return formatListingRow(updated);
   }
 
-  // Quick action: restock portions (+N)
   if (patch.action === 'restock' && existing.category === 'repas') {
     const delta = Math.max(1, Math.round(Number(patch.delta || 5)));
-    db.prepare(
-      `UPDATE listings SET stock_total = stock_total + ?, is_available = 1, confirmed_at = ?, updated_at = datetime('now') WHERE id = ?`
-    ).run(delta, nowIso, listingId);
-    return getListingById(db, listingId);
+    const updated = await store.updateListingFields(listingId, {
+      stock_total: existing.stock_total + delta,
+      is_available: true,
+      confirmed_at: nowIso,
+    });
+    return formatListingRow(updated);
   }
 
   const title = patch.title !== undefined ? String(patch.title).trim() : existing.title;
   const description = patch.description !== undefined ? String(patch.description).trim() : existing.description;
   const priceXof = patch.price_xof !== undefined ? Math.round(Number(patch.price_xof)) : existing.price_xof;
   const pickupUntil = patch.pickup_until !== undefined ? String(patch.pickup_until).trim() : existing.pickup_until;
-  const isAvailable = patch.is_available !== undefined ? (patch.is_available ? 1 : 0) : existing.is_available;
+  const isAvailable = patch.is_available !== undefined ? Boolean(patch.is_available) : Boolean(existing.is_available);
 
   let stockTotal = existing.stock_total;
   let sizesJson = existing.sizes_json;
 
   if (existing.category === 'chaussures' && patch.sizes !== undefined) {
-    const normalized = normalizeSizesMap(patch.sizes);
-    sizesJson = JSON.stringify(normalized);
-    stockTotal = Object.values(normalized).reduce((acc, qty) => acc + qty, 0);
+    sizesJson = normalizeSizesMap(patch.sizes);
+    stockTotal = Object.values(sizesJson).reduce((acc, qty) => acc + qty, 0);
   } else if (patch.stock_total !== undefined) {
     stockTotal = Math.max(0, Math.round(Number(patch.stock_total)));
   }
 
-  db.prepare(
-    `UPDATE listings
-     SET title = ?, description = ?, price_xof = ?, stock_total = ?, sizes_json = ?,
-         pickup_until = ?, is_available = ?, confirmed_at = ?, updated_at = datetime('now')
-     WHERE id = ?`
-  ).run(title, description, priceXof, stockTotal, sizesJson, pickupUntil, stockTotal > 0 ? isAvailable : 0, nowIso, listingId);
+  const updated = await store.updateListingFields(listingId, {
+    title,
+    description,
+    price_xof: priceXof,
+    stock_total: stockTotal,
+    sizes_json: sizesJson,
+    pickup_until: pickupUntil,
+    is_available: stockTotal > 0 ? isAvailable : false,
+    confirmed_at: nowIso,
+  });
 
-  return getListingById(db, listingId);
+  return formatListingRow(updated);
 }
 
-export function deleteMerchantListing(db, merchantId, listingId) {
-  const result = db.prepare('DELETE FROM listings WHERE id = ? AND merchant_id = ?').run(listingId, merchantId);
-  if (result.changes === 0) {
-    throw new HttpError(404, 'Offre introuvable.');
-  }
+export async function deleteMerchantListing(store, merchantId, listingId) {
+  const ok = await store.deleteListing(merchantId, listingId);
+  if (!ok) throw new HttpError(404, 'Offre introuvable.');
   return true;
 }
 

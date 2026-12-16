@@ -1,33 +1,33 @@
 import assert from 'node:assert/strict';
-import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { after, before, describe, it } from 'node:test';
 import { CONFIG } from '../src/config.js';
-import { createDatabase } from '../src/db/database.js';
-import { seedDatabase } from '../src/db/seed.js';
+import { createSqliteStore } from '../src/db/sqliteStore.js';
 import { signWebhookPayload } from '../src/lib/auth.js';
 import { handleApiRequest } from '../src/routes/api.js';
 
-let db;
+let store;
 let tempDbPath;
 
 async function reqJson(pathname, { method = 'GET', body, token, headers = {} } = {}) {
-  const req = new EventEmitter();
-  req.method = method;
-  req.url = pathname;
-  req.headers = {};
-  for (const [k, v] of Object.entries(headers)) {
-    req.headers[k.toLowerCase()] = v;
-  }
-  if (token) req.headers.authorization = `Bearer ${token}`;
-
   let rawBody = '';
+  const reqHeaders = {};
+  for (const [k, v] of Object.entries(headers)) {
+    reqHeaders[k.toLowerCase()] = v;
+  }
+  if (token) reqHeaders.authorization = `Bearer ${token}`;
   if (body !== undefined) {
-    req.headers['content-type'] = 'application/json';
+    reqHeaders['content-type'] = 'application/json';
     rawBody = typeof body === 'string' ? body : JSON.stringify(body);
   }
+
+  const req = Readable.from(rawBody ? [Buffer.from(rawBody, 'utf8')] : []);
+  req.method = method;
+  req.url = pathname;
+  req.headers = reqHeaders;
 
   let status = 200;
   const resHeaders = {};
@@ -49,28 +49,19 @@ async function reqJson(pathname, { method = 'GET', body, token, headers = {} } =
   };
 
   const url = new URL(pathname, 'http://127.0.0.1:3000');
-  const handlerPromise = handleApiRequest(req, res, url, db);
+  await handleApiRequest(req, res, url, store);
 
-  queueMicrotask(() => {
-    if (rawBody) {
-      req.emit('data', Buffer.from(rawBody, 'utf8'));
-    }
-    req.emit('end');
-  });
-
-  await handlerPromise;
   const data = responseBody ? JSON.parse(responseBody) : {};
   return { status, headers: resHeaders, data };
 }
 
 before(() => {
   tempDbPath = path.join(os.tmpdir(), `toutpres-test-${Date.now()}.db`);
-  db = createDatabase(tempDbPath);
-  seedDatabase(db);
+  store = createSqliteStore({ dbPath: tempDbPath, autoSeed: true });
 });
 
 after(() => {
-  if (db) db.close();
+  if (store) store.close();
   for (const suffix of ['', '-wal', '-shm']) {
     const p = `${tempDbPath}${suffix}`;
     if (fs.existsSync(p)) fs.unlinkSync(p);

@@ -20,6 +20,12 @@ services:
         value: 07 78 63 98 67
       - key: DIRECT_WHATSAPP_NUMBER
         value: +2250778639867
+      - key: SUPABASE_URL
+        value: https://sslfridknpjmldhnartx.supabase.co
+      - key: SUPABASE_STORAGE_BUCKET
+        value: product-images
+      - key: SUPABASE_SECRET_KEY
+        sync: false
       - key: SESSION_SECRET
         generateValue: true
       - key: WEBHOOK_SECRET

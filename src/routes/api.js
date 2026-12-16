@@ -1,6 +1,5 @@
 import crypto from 'node:crypto';
 import { ABIDJAN_COMMUNES, CONFIG, MOBILE_MONEY_OPERATORS, SUBSCRIPTION_PLANS } from '../config.js';
-import { withTransaction } from '../db/database.js';
 import {
   clearSessionCookie,
   getAuthUser,
@@ -31,58 +30,46 @@ import {
   getRenewalContextByToken,
   initiateMobileMoneyCheckout,
   processPaymentWebhook,
-  syncSubscriptionStates,
+  safeParseJson,
 } from '../services/subscriptions.js';
 
-function requireAuth(req, db) {
-  const user = getAuthUser(req, db);
+async function requireAuth(req, store) {
+  const user = await getAuthUser(req, store);
   if (!user) throw new HttpError(401, 'Connexion requise.');
   return user;
 }
 
-function requireMerchant(req, db) {
-  const user = requireAuth(req, db);
+async function requireMerchant(req, store) {
+  const user = await requireAuth(req, store);
   if (user.role !== 'merchant' || !user.merchant_id) {
     throw new HttpError(403, 'Accès réservé aux comptes commerçants.');
   }
   return user;
 }
 
-function requireAdmin(req, db) {
-  const user = requireAuth(req, db);
+async function requireAdmin(req, store) {
+  const user = await requireAuth(req, store);
   if (user.role !== 'admin') {
     throw new HttpError(403, 'Accès réservé à l’administrateur.');
   }
   return user;
 }
 
-export async function handleApiRequest(req, res, url, db) {
+export async function handleApiRequest(req, res, url, store) {
   const pathname = url.pathname;
   const method = req.method.toUpperCase();
 
   try {
     // --- PUBLIC METADATA ---
     if (method === 'GET' && pathname === '/api/meta') {
-      syncSubscriptionStates(db);
-      const stats = db
-        .prepare(
-          `SELECT
-             (SELECT COUNT(*) FROM listings l JOIN subscriptions s ON s.merchant_id = l.merchant_id
-              WHERE l.category = 'repas' AND l.is_available = 1 AND l.stock_total > 0 AND s.status IN ('trial','active','past_due')) AS repas_count,
-             (SELECT COUNT(*) FROM listings l JOIN subscriptions s ON s.merchant_id = l.merchant_id
-              WHERE l.category = 'chaussures' AND l.is_available = 1 AND l.stock_total > 0 AND s.status IN ('trial','active','past_due')) AS chaussures_count,
-             (SELECT COUNT(*) FROM merchants m JOIN subscriptions s ON s.merchant_id = m.id
-              WHERE s.status IN ('trial','active','past_due')) AS active_merchants,
-             (SELECT COUNT(*) FROM reservations WHERE status != 'canceled') AS total_reservations`
-        )
-        .get();
-
+      const stats = await store.getPublicMetaStats();
       return sendJson(res, 200, {
         communes: ABIDJAN_COMMUNES,
         plans: Object.values(SUBSCRIPTION_PLANS),
         operators: Object.values(MOBILE_MONEY_OPERATORS),
         paymentMode: CONFIG.paymentMode,
         directPayment: CONFIG.directPayment,
+        dbEngine: store.engine,
         stats,
       });
     }
@@ -98,38 +85,30 @@ export async function handleApiRequest(req, res, url, db) {
         sort: url.searchParams.get('sort') || '',
         onlyAvailable: url.searchParams.get('onlyAvailable') || 'true',
       };
-      const listings = searchListings(db, filters);
+      const listings = await searchListings(store, filters);
       return sendJson(res, 200, { listings, count: listings.length });
     }
 
     // --- PUBLIC RESERVATIONS ---
     if (method === 'POST' && pathname === '/api/reservations') {
       const { data } = await readJsonBody(req);
-      const result = createReservation(db, data);
+      const result = await createReservation(store, data);
       return sendJson(res, 201, result);
     }
 
     if (method === 'GET' && pathname === '/api/reservations/lookup') {
       const code = (url.searchParams.get('code') || '').trim().toUpperCase();
       if (!code) throw new HttpError(400, 'Code de retrait requis (ex. TP-4821).');
-      const row = db
-        .prepare(
-          `SELECT r.*, l.title AS listing_title, l.category, l.commune, l.landmark, m.business_name, m.whatsapp_phone
-           FROM reservations r
-           JOIN listings l ON l.id = r.listing_id
-           JOIN merchants m ON m.id = r.merchant_id
-           WHERE UPPER(r.pickup_code) = ?`
-        )
-        .get(code);
+      const row = await store.lookupReservationByCode(code);
       if (!row) throw new HttpError(404, `Aucune réservation trouvée pour le code ${code}.`);
       return sendJson(res, 200, { reservation: row });
     }
 
     // --- AUTH ---
     if (method === 'GET' && pathname === '/api/auth/me') {
-      const user = getAuthUser(req, db);
+      const user = await getAuthUser(req, store);
       if (!user) return sendJson(res, 200, { user: null });
-      const subscription = user.merchant_id ? getMerchantSubscription(db, user.merchant_id) : null;
+      const subscription = user.merchant_id ? await getMerchantSubscription(store, user.merchant_id) : null;
       return sendJson(res, 200, { user, subscription });
     }
 
@@ -152,42 +131,34 @@ export async function handleApiRequest(req, res, url, db) {
         throw new HttpError(400, 'Numéro WhatsApp / Mobile Money ivoirien valide requis (ex. 07 08 11 22 33).');
       }
 
-      const existing = db.prepare('SELECT id FROM users WHERE LOWER(email) = ?').get(email);
+      const existing = await store.findUserByEmail(email);
       if (existing) throw new HttpError(409, 'Un compte existe déjà avec cette adresse email.');
 
-      const created = withTransaction(db, () => {
-        const userId = db
-          .prepare(
-            `INSERT INTO users (email, phone, password_hash, full_name, role)
-             VALUES (?, ?, ?, ?, 'merchant')`
-          )
-          .run(email, phone, hashPassword(password), fullName).lastInsertRowid;
+      const now = new Date();
+      const trialEnd = addDays(now, CONFIG.trialDays);
+      const graceEnd = addDays(trialEnd, CONFIG.gracePeriodDays);
+      const renewalToken = `ren-${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
 
-        const merchantId = db
-          .prepare(
-            `INSERT INTO merchants (user_id, business_name, vertical, commune, landmark, whatsapp_phone, description, verified)
-             VALUES (?, ?, ?, ?, ?, ?, '', 1)`
-          )
-          .run(userId, businessName, vertical, commune, landmark, phone).lastInsertRowid;
-
-        const now = new Date();
-        const trialEnd = addDays(now, CONFIG.trialDays);
-        const graceEnd = addDays(trialEnd, CONFIG.gracePeriodDays);
-        const renewalToken = `ren-${merchantId}-${crypto.randomBytes(8).toString('hex')}`;
-
-        db.prepare(
-          `INSERT INTO subscriptions (merchant_id, plan_code, status, current_period_start, current_period_end, grace_period_end, renewal_token)
-           VALUES (?, 'trial', 'trial', ?, ?, ?, ?)`
-        ).run(merchantId, now.toISOString(), trialEnd.toISOString(), graceEnd.toISOString(), renewalToken);
-
-        return { userId: Number(userId), merchantId: Number(merchantId) };
+      const created = await store.registerMerchant({
+        email,
+        phone,
+        passwordHash: hashPassword(password),
+        fullName,
+        businessName,
+        vertical,
+        commune,
+        landmark,
+        trialStart: now.toISOString(),
+        trialEnd: trialEnd.toISOString(),
+        graceEnd: graceEnd.toISOString(),
+        renewalToken,
       });
 
       const token = signToken({ userId: created.userId, role: 'merchant' });
       setSessionCookie(res, token);
 
-      const user = getAuthUser({ headers: { authorization: `Bearer ${token}` } }, db);
-      const subscription = getMerchantSubscription(db, created.merchantId);
+      const user = await store.findUserWithMerchantById(created.userId);
+      const subscription = await getMerchantSubscription(store, created.merchantId);
       return sendJson(res, 201, { user, subscription, token });
     }
 
@@ -196,7 +167,7 @@ export async function handleApiRequest(req, res, url, db) {
       const email = String(data.email || '').trim().toLowerCase();
       const password = String(data.password || '');
 
-      const row = db.prepare('SELECT * FROM users WHERE LOWER(email) = ?').get(email);
+      const row = await store.findUserByEmail(email);
       if (!row || !verifyPassword(password, row.password_hash)) {
         throw new HttpError(401, 'Email ou mot de passe incorrect.');
       }
@@ -204,8 +175,8 @@ export async function handleApiRequest(req, res, url, db) {
       const token = signToken({ userId: row.id, role: row.role });
       setSessionCookie(res, token);
 
-      const user = getAuthUser({ headers: { authorization: `Bearer ${token}` } }, db);
-      const subscription = user.merchant_id ? getMerchantSubscription(db, user.merchant_id) : null;
+      const user = await store.findUserWithMerchantById(row.id);
+      const subscription = user.merchant_id ? await getMerchantSubscription(store, user.merchant_id) : null;
       return sendJson(res, 200, { user, subscription, token });
     }
 
@@ -216,13 +187,13 @@ export async function handleApiRequest(req, res, url, db) {
 
     // --- MERCHANT PORTAL ---
     if (method === 'GET' && pathname === '/api/merchant/dashboard') {
-      const user = requireMerchant(req, db);
-      const subscription = getMerchantSubscription(db, user.merchant_id);
-      const listings = getMerchantListings(db, user.merchant_id);
-      const reservations = getMerchantReservations(db, user.merchant_id);
-      const payments = db
-        .prepare('SELECT * FROM payments WHERE merchant_id = ? ORDER BY created_at DESC LIMIT 25')
-        .all(user.merchant_id);
+      const user = await requireMerchant(req, store);
+      const [subscription, listings, reservations, payments] = await Promise.all([
+        getMerchantSubscription(store, user.merchant_id),
+        getMerchantListings(store, user.merchant_id),
+        getMerchantReservations(store, user.merchant_id),
+        store.getMerchantPayments(user.merchant_id, 25),
+      ]);
 
       const stats = {
         active_listings: listings.filter((l) => l.is_available).length,
@@ -248,59 +219,52 @@ export async function handleApiRequest(req, res, url, db) {
     }
 
     if (method === 'POST' && pathname === '/api/merchant/confirm-all-fresh') {
-      const user = requireMerchant(req, db);
-      const nowIso = new Date().toISOString();
-      const result = db
-        .prepare(
-          `UPDATE listings
-           SET confirmed_at = ?, updated_at = datetime('now')
-           WHERE merchant_id = ? AND stock_total > 0`
-        )
-        .run(nowIso, user.merchant_id);
-      return sendJson(res, 200, { updated: result.changes, confirmed_at: nowIso });
+      const user = await requireMerchant(req, store);
+      const result = await store.confirmAllMerchantListingsFresh(user.merchant_id);
+      return sendJson(res, 200, result);
     }
 
     if (method === 'POST' && pathname === '/api/merchant/listings') {
-      const user = requireMerchant(req, db);
+      const user = await requireMerchant(req, store);
       const { data } = await readJsonBody(req);
       if (data.image_data_url) {
-        data.image_url = saveBase64Image(data.image_data_url);
+        data.image_url = await saveBase64Image(data.image_data_url);
       }
-      const merchant = db.prepare('SELECT * FROM merchants WHERE id = ?').get(user.merchant_id);
-      const listing = createListing(db, merchant, data);
+      const merchant = await store.getMerchantById(user.merchant_id);
+      const listing = await createListing(store, merchant, data);
       return sendJson(res, 201, { listing });
     }
 
     const listingMatch = pathname.match(/^\/api\/merchant\/listings\/(\d+)$/);
     if (listingMatch) {
-      const user = requireMerchant(req, db);
+      const user = await requireMerchant(req, store);
       const listingId = Number(listingMatch[1]);
       if (method === 'PATCH') {
         const { data } = await readJsonBody(req);
-        const listing = updateMerchantListing(db, user.merchant_id, listingId, data);
+        const listing = await updateMerchantListing(store, user.merchant_id, listingId, data);
         return sendJson(res, 200, { listing });
       }
       if (method === 'DELETE') {
-        deleteMerchantListing(db, user.merchant_id, listingId);
+        await deleteMerchantListing(store, user.merchant_id, listingId);
         return sendJson(res, 200, { deleted: true });
       }
     }
 
     const resvMatch = pathname.match(/^\/api\/merchant\/reservations\/(\d+)$/);
     if (resvMatch && method === 'PATCH') {
-      const user = requireMerchant(req, db);
+      const user = await requireMerchant(req, store);
       const reservationId = Number(resvMatch[1]);
       const { data } = await readJsonBody(req);
-      const reservation = updateReservationStatus(db, user.merchant_id, reservationId, data.status);
+      const reservation = await updateReservationStatus(store, user.merchant_id, reservationId, data.status);
       return sendJson(res, 200, { reservation });
     }
 
     // --- MOBILE MONEY BILLING ---
     if (method === 'POST' && pathname === '/api/billing/checkout') {
-      const user = requireMerchant(req, db);
+      const user = await requireMerchant(req, store);
       const { data } = await readJsonBody(req);
-      const merchant = db.prepare('SELECT * FROM merchants WHERE id = ?').get(user.merchant_id);
-      const result = await initiateMobileMoneyCheckout(db, merchant, {
+      const merchant = await store.getMerchantById(user.merchant_id);
+      const result = await initiateMobileMoneyCheckout(store, merchant, {
         planCode: data.plan_code,
         operator: data.operator,
         phoneNumber: data.phone_number || merchant.whatsapp_phone,
@@ -308,10 +272,9 @@ export async function handleApiRequest(req, res, url, db) {
       return sendJson(res, 201, result);
     }
 
-    // Public 1-click renewal link (for WhatsApp reminders!)
     const renewalGetMatch = pathname.match(/^\/api\/billing\/renewal\/([a-zA-Z0-9_-]+)$/);
     if (renewalGetMatch && method === 'GET') {
-      const context = getRenewalContextByToken(db, renewalGetMatch[1]);
+      const context = await getRenewalContextByToken(store, renewalGetMatch[1]);
       return sendJson(res, 200, {
         ...context,
         plans: Object.values(SUBSCRIPTION_PLANS).filter((p) => p.priceXof > 0),
@@ -322,9 +285,9 @@ export async function handleApiRequest(req, res, url, db) {
 
     const renewalCheckoutMatch = pathname.match(/^\/api\/billing\/renewal\/([a-zA-Z0-9_-]+)\/checkout$/);
     if (renewalCheckoutMatch && method === 'POST') {
-      const context = getRenewalContextByToken(db, renewalCheckoutMatch[1]);
+      const context = await getRenewalContextByToken(store, renewalCheckoutMatch[1]);
       const { data } = await readJsonBody(req);
-      const result = await initiateMobileMoneyCheckout(db, context.merchant, {
+      const result = await initiateMobileMoneyCheckout(store, context.merchant, {
         planCode: data.plan_code,
         operator: data.operator,
         phoneNumber: data.phone_number || context.merchant.whatsapp_phone,
@@ -344,39 +307,36 @@ export async function handleApiRequest(req, res, url, db) {
         throw new HttpError(400, 'Indiquez la référence de transfert Wave ou l’ID SMS Orange Money (min. 3 caractères).');
       }
 
-      const payment = db.prepare('SELECT * FROM payments WHERE external_ref = ?').get(externalRef);
+      const payment = await store.getPaymentByExternalRef(externalRef);
       if (!payment) throw new HttpError(404, 'Paiement introuvable.');
       if (payment.status === 'paid') {
         return sendJson(res, 200, { payment, alreadyPaid: true });
       }
 
-      const meta = JSON.parse(payment.metadata_json || '{}');
-      meta.transfer_ref = transferRef;
-      meta.sender_note = senderNote;
-      meta.proof_submitted_at = new Date().toISOString();
+      const meta = {
+        ...safeParseJson(payment.metadata_json, {}),
+        transfer_ref: transferRef,
+        sender_note: senderNote,
+        proof_submitted_at: new Date().toISOString(),
+      };
 
-      db.prepare(
-        `UPDATE payments SET provider_tx_id = ?, metadata_json = ? WHERE id = ?`
-      ).run(transferRef, JSON.stringify(meta), payment.id);
-
-      const updated = db.prepare('SELECT * FROM payments WHERE id = ?').get(payment.id);
+      const updated = await store.updatePaymentProof(payment.id, { providerTxId: transferRef, metadata: meta });
       return sendJson(res, 200, { payment: updated });
     }
 
-    // Sandbox Mobile Money simulator (triggers real signed HMAC webhook verification!)
+    // Sandbox Mobile Money simulator
     if (method === 'POST' && pathname === '/api/billing/sandbox/simulate') {
       if (CONFIG.paymentMode !== 'sandbox') {
-        throw new HttpError(403, 'Le simulateur est désactivé en mode production.');
+        throw new HttpError(403, 'Le simulateur est désactivé hors mode sandbox.');
       }
       const { data } = await readJsonBody(req);
       const externalRef = String(data.external_ref || '').trim();
       const outcome = ['paid', 'failed', 'canceled'].includes(data.outcome) ? data.outcome : 'paid';
       const reason = String(data.reason || '');
 
-      const payment = db.prepare('SELECT * FROM payments WHERE external_ref = ?').get(externalRef);
+      const payment = await store.getPaymentByExternalRef(externalRef);
       if (!payment) throw new HttpError(404, 'Paiement introuvable.');
 
-      // Build and verify real HMAC-SHA256 webhook signature (same path as production)
       const { payload, signature } = sandboxProvider.buildSignedWebhookPayload({
         externalRef,
         status: outcome,
@@ -389,7 +349,7 @@ export async function handleApiRequest(req, res, url, db) {
       }
 
       const parsed = JSON.parse(payload);
-      const result = processPaymentWebhook(db, {
+      const result = await processPaymentWebhook(store, {
         externalRef: parsed.externalRef,
         status: parsed.status,
         providerTxId: parsed.providerTxId,
@@ -410,7 +370,7 @@ export async function handleApiRequest(req, res, url, db) {
       if (!verifyWebhookSignature(raw, signature, CONFIG.webhookSecret)) {
         throw new HttpError(401, 'Signature HMAC webhook invalide.');
       }
-      const result = processPaymentWebhook(db, {
+      const result = await processPaymentWebhook(store, {
         externalRef: data.externalRef || data.external_ref,
         status: data.status,
         providerTxId: data.providerTxId || data.provider_tx_id,
@@ -428,7 +388,7 @@ export async function handleApiRequest(req, res, url, db) {
       }
       const txRef = data.cpm_trans_id || data.transaction_id;
       const verified = await cinetpayProvider.verifyTransaction(txRef);
-      const result = processPaymentWebhook(db, {
+      const result = await processPaymentWebhook(store, {
         externalRef: txRef,
         status: verified.status,
         providerTxId: verified.providerTxId,
@@ -451,7 +411,7 @@ export async function handleApiRequest(req, res, url, db) {
           : eventType === 'checkout.session.expired'
           ? 'canceled'
           : 'failed';
-      const result = processPaymentWebhook(db, {
+      const result = await processPaymentWebhook(store, {
         externalRef: session.client_reference,
         status,
         providerTxId: session.id,
@@ -462,44 +422,26 @@ export async function handleApiRequest(req, res, url, db) {
 
     // --- ADMIN / FOUNDER SAAS DASHBOARD ---
     if (method === 'GET' && pathname === '/api/admin/overview') {
-      requireAdmin(req, db);
-      syncSubscriptionStates(db);
+      await requireAdmin(req, store);
+      const { merchants: merchantRows, payments, reservationsStats } = await store.getAdminOverviewData();
 
-      const merchantRows = db
-        .prepare(
-          `SELECT m.*, u.email, u.full_name,
-                  (SELECT COUNT(*) FROM listings l WHERE l.merchant_id = m.id AND l.is_available = 1) AS active_listings,
-                  (SELECT COUNT(*) FROM reservations r WHERE r.merchant_id = m.id AND r.status = 'picked_up') AS confirmed_pickups
-           FROM merchants m
-           JOIN users u ON u.id = m.user_id
-           ORDER BY m.created_at DESC`
-        )
-        .all();
+      const merchants = await Promise.all(
+        merchantRows.map(async (m) => ({
+          ...m,
+          subscription: await getMerchantSubscription(store, m.id),
+        }))
+      );
 
-      const merchants = merchantRows.map((m) => ({
-        ...m,
-        subscription: getMerchantSubscription(db, m.id),
-      }));
+      // Operator breakdown computed consistently across both engines
+      const opMap = {};
+      for (const p of payments) {
+        if (p.status !== 'paid') continue;
+        if (!opMap[p.operator]) opMap[p.operator] = { operator: p.operator, count: 0, total_xof: 0 };
+        opMap[p.operator].count += 1;
+        opMap[p.operator].total_xof += Number(p.amount_xof || 0);
+      }
+      const operatorBreakdown = Object.values(opMap);
 
-      const payments = db
-        .prepare(
-          `SELECT p.*, m.business_name, m.commune
-           FROM payments p
-           JOIN merchants m ON m.id = p.merchant_id
-           ORDER BY p.created_at DESC LIMIT 40`
-        )
-        .all();
-
-      const operatorBreakdown = db
-        .prepare(
-          `SELECT operator, COUNT(*) AS count, COALESCE(SUM(amount_xof), 0) AS total_xof
-           FROM payments
-           WHERE status = 'paid'
-           GROUP BY operator`
-        )
-        .all();
-
-      // Compute normalized Monthly Recurring Revenue (MRR) in XOF
       let mrrXof = 0;
       const statusCounts = { active: 0, trial: 0, past_due: 0, suspended: 0 };
       for (const m of merchants) {
@@ -513,17 +455,7 @@ export async function handleApiRequest(req, res, url, db) {
 
       const totalCollectedXof = payments
         .filter((p) => p.status === 'paid')
-        .reduce((acc, p) => acc + p.amount_xof, 0);
-
-      const reservationsStats = db
-        .prepare(
-          `SELECT
-             COUNT(*) AS total,
-             SUM(CASE WHEN status = 'picked_up' THEN 1 ELSE 0 END) AS picked_up,
-             COALESCE(SUM(CASE WHEN status = 'picked_up' THEN total_xof ELSE 0 END), 0) AS gmv_xof
-           FROM reservations`
-        )
-        .get();
+        .reduce((acc, p) => acc + Number(p.amount_xof || 0), 0);
 
       const renewalQueue = merchants
         .filter((m) => {
@@ -551,15 +483,15 @@ export async function handleApiRequest(req, res, url, db) {
 
     const adminPayMatch = pathname.match(/^\/api\/admin\/payments\/(\d+)\/verify$/);
     if (adminPayMatch && method === 'POST') {
-      requireAdmin(req, db);
+      await requireAdmin(req, store);
       const paymentId = Number(adminPayMatch[1]);
       const { data } = await readJsonBody(req);
       const decision = data.decision === 'reject' ? 'failed' : 'paid';
 
-      const payment = db.prepare('SELECT * FROM payments WHERE id = ?').get(paymentId);
+      const payment = await store.getPaymentById(paymentId);
       if (!payment) throw new HttpError(404, 'Paiement introuvable.');
 
-      const result = processPaymentWebhook(db, {
+      const result = await processPaymentWebhook(store, {
         externalRef: payment.external_ref,
         status: decision,
         providerTxId: payment.provider_tx_id || `DIRECT-OK-${payment.id}`,
@@ -571,49 +503,47 @@ export async function handleApiRequest(req, res, url, db) {
 
     const adminSubMatch = pathname.match(/^\/api\/admin\/merchants\/(\d+)\/subscription$/);
     if (adminSubMatch && method === 'POST') {
-      requireAdmin(req, db);
+      await requireAdmin(req, store);
       const merchantId = Number(adminSubMatch[1]);
       const { data } = await readJsonBody(req);
       const action = data.action;
 
-      const merchant = db.prepare('SELECT * FROM merchants WHERE id = ?').get(merchantId);
+      const merchant = await store.getMerchantById(merchantId);
       if (!merchant) throw new HttpError(404, 'Commerçant introuvable.');
-      const sub = db.prepare('SELECT * FROM subscriptions WHERE merchant_id = ?').get(merchantId);
+      const sub = await getMerchantSubscription(store, merchantId);
       if (!sub) throw new HttpError(404, 'Abonnement introuvable.');
 
       if (action === 'simulate_past_due') {
-        const yesterday = addDays(new Date(), -1).toISOString();
-        const graceEnd = addDays(new Date(), 3).toISOString();
-        db.prepare(
-          `UPDATE subscriptions SET status = 'past_due', current_period_end = ?, grace_period_end = ?, updated_at = datetime('now') WHERE id = ?`
-        ).run(yesterday, graceEnd, sub.id);
+        await store.updateSubscriptionAdmin(merchantId, {
+          status: 'past_due',
+          current_period_end: addDays(new Date(), -1).toISOString(),
+          grace_period_end: addDays(new Date(), 3).toISOString(),
+        });
       } else if (action === 'suspend') {
-        db.prepare(`UPDATE subscriptions SET status = 'suspended', updated_at = datetime('now') WHERE id = ?`).run(sub.id);
+        await store.updateSubscriptionAdmin(merchantId, { status: 'suspended' });
       } else if (action === 'manual_payment') {
         const plan = SUBSCRIPTION_PLANS[data.plan_code] || SUBSCRIPTION_PLANS.starter_monthly;
         const operator = MOBILE_MONEY_OPERATORS[data.operator] ? data.operator : 'wave';
         const externalRef = `MAN-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
         const invoiceNumber = `FAC-${new Date().getFullYear()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 
-        db.prepare(
-          `INSERT INTO payments (
-             merchant_id, subscription_id, plan_code, amount_xof, currency, operator, provider,
-             phone_number, external_ref, provider_tx_id, invoice_number, status, webhook_verified, metadata_json
-           ) VALUES (?, ?, ?, ?, 'XOF', ?, 'manual', ?, ?, ?, ?, 'pending', 1, ?)`
-        ).run(
-          merchant.id,
-          sub.id,
-          plan.code,
-          plan.priceXof,
+        await store.createPayment({
+          merchant_id: merchant.id,
+          subscription_id: sub.id,
+          plan_code: plan.code,
+          amount_xof: plan.priceXof,
           operator,
-          merchant.whatsapp_phone,
-          externalRef,
-          `MANUAL-${operator.toUpperCase()}`,
-          invoiceNumber,
-          JSON.stringify({ recordedBy: 'admin' })
-        );
+          provider: 'manual',
+          phone_number: merchant.whatsapp_phone,
+          external_ref: externalRef,
+          provider_tx_id: `MANUAL-${operator.toUpperCase()}`,
+          invoice_number: invoiceNumber,
+          status: 'pending',
+          webhook_verified: true,
+          metadata_json: { recordedBy: 'admin' },
+        });
 
-        processPaymentWebhook(db, {
+        await processPaymentWebhook(store, {
           externalRef,
           status: 'paid',
           providerTxId: `MANUAL-${operator.toUpperCase()}`,
@@ -624,7 +554,7 @@ export async function handleApiRequest(req, res, url, db) {
       }
 
       return sendJson(res, 200, {
-        subscription: getMerchantSubscription(db, merchantId),
+        subscription: await getMerchantSubscription(store, merchantId),
       });
     }
 

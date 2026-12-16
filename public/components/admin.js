@@ -107,7 +107,7 @@ export async function renderAdminView(root, state) {
                     .map((p) => {
                       let meta = {};
                       try {
-                        meta = JSON.parse(p.metadata_json || '{}');
+                        meta = typeof p.metadata_json === 'string' ? JSON.parse(p.metadata_json || '{}') : (p.metadata_json || {});
                       } catch {}
                       return `
                       <tr>

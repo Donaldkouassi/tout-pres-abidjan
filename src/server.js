@@ -3,8 +3,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CONFIG } from './config.js';
-import { createDatabase } from './db/database.js';
-import { seedDatabase } from './db/seed.js';
+import { createStore } from './db/store.js';
 import { handleApiRequest } from './routes/api.js';
 
 const MIME_TYPES = {
@@ -39,28 +38,31 @@ function serveStaticFile(res, baseDir, relPath) {
   return true;
 }
 
-export function createAppServer({ dbPath = CONFIG.dbPath, autoSeed = true } = {}) {
-  const db = createDatabase(dbPath);
-  if (autoSeed) {
-    seedDatabase(db);
-  }
+export function createAppServer({ dbPath = CONFIG.dbPath, autoSeed = true, forceSqlite = false } = {}) {
+  const store = createStore({ dbPath, autoSeed, forceSqlite });
 
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
 
-    // Basic security headers
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
 
     if (url.pathname === '/health') {
       res.statusCode = 200;
       res.setHeader('Content-Type', 'application/json');
-      res.end(JSON.stringify({ ok: true, service: 'tout-pres-abidjan', paymentMode: CONFIG.paymentMode }));
+      res.end(
+        JSON.stringify({
+          ok: true,
+          service: 'tout-pres-abidjan',
+          dbEngine: store.engine,
+          paymentMode: CONFIG.paymentMode,
+        })
+      );
       return;
     }
 
     if (url.pathname.startsWith('/api/')) {
-      await handleApiRequest(req, res, url, db);
+      await handleApiRequest(req, res, url, store);
       return;
     }
 
@@ -75,20 +77,18 @@ export function createAppServer({ dbPath = CONFIG.dbPath, autoSeed = true } = {}
     const staticPath = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     if (serveStaticFile(res, CONFIG.publicDir, staticPath)) return;
 
-    // Fallback SPA index.html
     serveStaticFile(res, CONFIG.publicDir, 'index.html');
   });
 
-  return { server, db };
+  return { server, store };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { server } = createAppServer();
+  const { server, store } = createAppServer();
   server.listen(CONFIG.port, CONFIG.host, () => {
     console.log(`\n🚀 Tout Près Abidjan démarré sur http://${CONFIG.host}:${CONFIG.port}`);
-    console.log(`💳 Mode Mobile Money : ${CONFIG.paymentMode.toUpperCase()} (Wave, Orange Money, MTN MoMo, Moov Money)`);
-    console.log(`👤 Admin démo : admin@toutpres.ci / AdminAbidjan2026!`);
-    console.log(`🍽️  Maquis démo : awa@maquis.ci / Demo2026!`);
-    console.log(`👟 Boutique démo : cocody@boutique.ci / Demo2026!\n`);
+    console.log(`🗄️  Base de données : ${store.engine.toUpperCase()}${store.engine === 'supabase' ? ` (${CONFIG.supabase.url})` : ''}`);
+    console.log(`💳 Mode Mobile Money : ${CONFIG.paymentMode.toUpperCase()} (${CONFIG.directPayment.waveNumber})`);
+    console.log(`👤 Admin démo : admin@toutpres.ci / AdminAbidjan2026!\n`);
   });
 }
