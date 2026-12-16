@@ -87,36 +87,36 @@ export function seedDatabase(db) {
     const s2 = insertSub.run(m2, 'starter_monthly', 'active', isoOffsetDays(-28), isoOffsetDays(2), isoOffsetDays(6), 'ren-garba-' + crypto.randomBytes(6).toString('hex')).lastInsertRowid;
     insertPayment.run(m2, s2, 'starter_monthly', 5000, 'orange_money', '+2250759223344', 'TX-SEED-OM-002', 'OM-774512', 'FAC-2026-1002', JSON.stringify({ note: 'Expire bientôt (J-2)' }), isoOffsetDays(-28));
 
-    // 4. Merchant 3: Cocody Chaussures Express (Pro Quarterly - Active - MTN MoMo)
-    const u3 = insertUser.run('cocody@boutique.ci', '+2250504334455', demoPass, 'Jean-Marc Bamba', 'merchant').lastInsertRowid;
+    // 4. Merchant 3: Restaurant Escale de Toumodi (Pro Quarterly - Active - MTN MoMo)
+    const u3 = insertUser.run('toumodi@maquis.ci', '+2250504334455', demoPass, 'Jean-Marc Bamba', 'merchant').lastInsertRowid;
     const m3 = insertMerchant.run(
       u3,
-      'Cocody Chaussures Express',
-      'chaussures',
-      'Angré',
-      '8e Tranche, Boulevard Latrille',
-      'Carrefour Gestoci, galerie bleue',
+      'Restaurant Escale de Toumodi',
+      'repas',
+      'Toumodi',
+      'Route Nationale A3',
+      'Carrefour Gare Routière',
       '+2250504334455',
-      'Chaussures de ville, sneakers et sandales en stock réel. Essayage rapide en boutique.',
+      'Halte gourmande pour les voyageurs et habitants de Toumodi. Foutou igname, sauce claire, poulet bicyclette.',
       1
     ).lastInsertRowid;
-    const s3 = insertSub.run(m3, 'pro_quarterly', 'active', isoOffsetDays(-15), isoOffsetDays(75), isoOffsetDays(79), 'ren-cocody-' + crypto.randomBytes(6).toString('hex')).lastInsertRowid;
+    const s3 = insertSub.run(m3, 'pro_quarterly', 'active', isoOffsetDays(-15), isoOffsetDays(75), isoOffsetDays(79), 'ren-toumodi-' + crypto.randomBytes(6).toString('hex')).lastInsertRowid;
     insertPayment.run(m3, s3, 'pro_quarterly', 25000, 'mtn_momo', '+2250504334455', 'TX-SEED-MTN-003', 'MOMO-338901', 'FAC-2026-1003', JSON.stringify({ note: 'Pack Trimestriel Pro' }), isoOffsetDays(-15));
 
-    // 5. Merchant 4: Adjamé Style & Pointures (Past Due - Grace period for testing Mobile Money renewal!)
-    const u4 = insertUser.run('adjame@boutique.ci', '+2250141556677', demoPass, 'Mariam Diallo', 'merchant').lastInsertRowid;
+    // 5. Merchant 4: Grillades & Braise Yamoussoukro (Past Due - Grace period)
+    const u4 = insertUser.run('yakro@maquis.ci', '+2250141556677', demoPass, 'Mariam Diallo', 'merchant').lastInsertRowid;
     const m4 = insertMerchant.run(
       u4,
-      'Adjamé Style & Pointures',
-      'chaussures',
-      'Adjamé',
-      'Boulevard Nangui Abrogoua',
-      'À 50m du Forum des Marchés',
+      'Grillades & Braise Yamoussoukro',
+      'repas',
+      'Yamoussoukro',
+      'Quartier Habitat',
+      'Près des Lacs, carrefour Assabou',
       '+2250141556677',
-      'Prix grossiste à la pièce, pointures du 38 au 45 vérifiées chaque matin.',
+      'Poissons braisés frais, attiéké chaud et alloco servis toute la journée.',
       1
     ).lastInsertRowid;
-    const s4 = insertSub.run(m4, 'starter_monthly', 'past_due', isoOffsetDays(-31), isoOffsetDays(-1), isoOffsetDays(3), 'ren-adjame-' + crypto.randomBytes(6).toString('hex')).lastInsertRowid;
+    const s4 = insertSub.run(m4, 'starter_monthly', 'past_due', isoOffsetDays(-31), isoOffsetDays(-1), isoOffsetDays(3), 'ren-yakro-' + crypto.randomBytes(6).toString('hex')).lastInsertRowid;
     insertPayment.run(m4, s4, 'starter_monthly', 5000, 'moov_money', '+2250141556677', 'TX-SEED-MOOV-004', 'MOOV-881204', 'FAC-2026-1004', JSON.stringify({ note: 'Cycle précédent' }), isoOffsetDays(-31));
 
     // 6. Merchant 5: Maquis Saveurs de Marcory (Trial 14 jours)
@@ -231,91 +231,43 @@ export function seedDatabase(db) {
       isoOffsetMinutes(-41)
     );
 
-    // --- Seed Listings: Chaussures ---
+    // --- Seed Listings: Interior Cities (Toumodi & Yamoussoukro) ---
     const l7 = insertListing.run(
       m3,
-      'chaussures',
-      'Mocassins de ville cuir noir',
-      'Cuir souple, semelle confortable pour le bureau et les cérémonies. Essayage garanti en boutique.',
-      22000,
-      'Angré',
-      '8e Tranche, Carrefour Gestoci',
-      '/uploads/seed-mocassins.jpg',
-      JSON.stringify({ color: 'Noir', condition: 'Neuf en boîte', holdDuration: 'Gardé 4h en boutique', isDemo: true }),
-      9,
-      JSON.stringify({ '41': 2, '42': 3, '43': 1, '44': 2, '45': 1 }),
-      '19h00',
-      isoOffsetMinutes(-25)
+      'repas',
+      'Foutou igname sauce graine + poulet bicyclette',
+      'Plat traditionnel chaud servi vite pour les voyageurs sur l’axe Abidjan-Yamoussoukro.',
+      2200,
+      'Toumodi',
+      'Carrefour Gare Routière',
+      '/uploads/seed-foutou.jpg',
+      JSON.stringify({ subcategory: 'restaurant', included: 'Poulet local + piment frais', isDemo: true }),
+      12,
+      '{}',
+      '16h00',
+      isoOffsetMinutes(-10)
     ).lastInsertRowid;
 
     insertListing.run(
-      m3,
-      'chaussures',
-      'Sneakers Street Blanc & Terracotta',
-      'Baskets tendance cuir grainé et suède terracotta, semelle amortie. Stock réel vérifié ce matin.',
-      18500,
-      'Angré',
-      '8e Tranche, Carrefour Gestoci',
-      '/uploads/seed-sneakers.jpg',
-      JSON.stringify({ color: 'Blanc / Terracotta', condition: 'Neuf en boîte', holdDuration: 'Gardé 4h en boutique', isDemo: true }),
-      12,
-      JSON.stringify({ '39': 2, '40': 3, '41': 2, '42': 1, '43': 2, '44': 2 }),
-      '19h00',
-      isoOffsetMinutes(-18)
-    );
-
-    insertListing.run(
-      m3,
-      'chaussures',
-      'Sandales cuir cognac talon carré',
-      'Sandales élégantes pour femme, talon bloc stable 5 cm, finition cuir cognac.',
-      16000,
-      'Angré',
-      '8e Tranche, Carrefour Gestoci',
-      '/uploads/seed-sandales.jpg',
-      JSON.stringify({ color: 'Cognac', condition: 'Neuf en boîte', holdDuration: 'Gardé 4h en boutique', isDemo: true }),
-      9,
-      JSON.stringify({ '37': 2, '38': 3, '39': 2, '40': 1, '41': 1 }),
-      '19h00',
-      isoOffsetMinutes(-30)
-    );
-
-    insertListing.run(
       m4,
-      'chaussures',
-      'Mocassins classiques bureau noir',
-      'Modèle sobre et résistant pour tous les jours, prix direct Adjamé sans surprise.',
-      14500,
-      'Adjamé',
-      'À 50m du Forum des Marchés',
-      '/uploads/seed-mocassins.jpg',
-      JSON.stringify({ color: 'Noir', condition: 'Neuf', holdDuration: 'Gardé jusqu’à 18h', isDemo: true }),
-      9,
-      JSON.stringify({ '40': 2, '41': 2, '42': 2, '43': 2, '44': 1 }),
-      '18h00',
-      isoOffsetMinutes(-50)
-    );
-
-    insertListing.run(
-      m4,
-      'chaussures',
-      'Baskets urbaines confort quotidien',
-      'Légères et faciles à associer, disponibles du 38 au 42 en boutique.',
-      12000,
-      'Adjamé',
-      'À 50m du Forum des Marchés',
-      '/uploads/seed-sneakers.jpg',
-      JSON.stringify({ color: 'Blanc / Sable', condition: 'Neuf', holdDuration: 'Gardé jusqu’à 18h', isDemo: true }),
-      10,
-      JSON.stringify({ '38': 1, '39': 2, '40': 2, '41': 3, '42': 2 }),
-      '18h00',
-      isoOffsetMinutes(-48)
+      'repas',
+      'Attiéké carpe braisée + alloco chaud',
+      'Carpe fraîche braisée au feu de bois, accompagnée d’attiéké, alloco doré et crudités.',
+      2500,
+      'Yamoussoukro',
+      'Près des Lacs, carrefour Assabou',
+      '/uploads/seed-attieke.jpg',
+      JSON.stringify({ subcategory: 'garba_grillades', included: 'Carpe entière + alloco + piment', isDemo: true }),
+      8,
+      '{}',
+      '18h30',
+      isoOffsetMinutes(-15)
     );
 
     // --- Sample Reservations ---
     insertReservation.run(l1, m1, 'TP-4821', 'Kouadio Serge', '+2250709445566', 1, '', 1800, '12h45', 'Bien chaud SVP', 'reserved');
     insertReservation.run(l3, m2, 'TP-3190', 'Aïcha Koné', '+2250554332211', 2, '', 2000, '12h30', 'Peu de piment', 'picked_up');
-    insertReservation.run(l7, m3, 'TP-7712', 'Fabrice N’Guessan', '+2250747889900', 1, '44', 22000, '16h30', 'Je passe essayer après le bureau', 'reserved');
+    insertReservation.run(l7, m3, 'TP-7712', 'Fabrice N’Guessan', '+2250747889900', 1, '', 2200, '13h15', 'Je m’arrête en route vers Yakro', 'reserved');
   });
 
   return true;

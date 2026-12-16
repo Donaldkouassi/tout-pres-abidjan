@@ -68,11 +68,13 @@ after(() => {
   }
 });
 
-describe('Tout Près Abidjan — API & SaaS Mobile Money E2E', () => {
-  it('retourne les métadonnées Abidjan et le catalogue filtré (plats et pointures)', async () => {
+describe('Tout Près Côte d’Ivoire - API 100 % Restaurants & Maquis + Mobile Money E2E', () => {
+  it('retourne les villes de Côte d’Ivoire et filtre les plats par ville, budget et type', async () => {
     const meta = await reqJson('/api/meta');
     assert.equal(meta.status, 200);
     assert.ok(meta.data.communes.includes('Deux-Plateaux'));
+    assert.ok(meta.data.communes.includes('Toumodi'));
+    assert.ok(meta.data.communes.includes('Yamoussoukro'));
     assert.equal(meta.data.operators.length, 4);
 
     // Search foutou <= 2000 F at Deux-Plateaux
@@ -81,24 +83,24 @@ describe('Tout Près Abidjan — API & SaaS Mobile Money E2E', () => {
     assert.ok(meals.data.listings.length >= 1);
     assert.ok(meals.data.listings.every((l) => l.price_xof <= 2000 && l.commune === 'Deux-Plateaux'));
 
-    // Search shoes with exact size 44 <= 25000 F
-    const shoes = await reqJson('/api/listings?category=chaussures&size=44&maxPrice=25000');
-    assert.equal(shoes.status, 200);
-    assert.ok(shoes.data.listings.length >= 1);
-    assert.ok(shoes.data.listings.every((l) => Number(l.sizes['44']) > 0 && l.price_xof <= 25000));
+    // Search interior city dish in Toumodi
+    const toumodi = await reqJson('/api/listings?category=repas&commune=Toumodi');
+    assert.equal(toumodi.status, 200);
+    assert.equal(toumodi.data.listings.length, 1);
+    assert.equal(toumodi.data.listings[0].subcategory, 'restaurant');
   });
 
-  it('gère l’inscription commerçant, la publication et la concurrence sur la dernière unité', async () => {
+  it('gère l’inscription restaurateur, la publication et la concurrence atomique sur la dernière portion', async () => {
     const reg = await reqJson('/api/auth/register', {
       method: 'POST',
       body: {
-        email: 'nouveau.maquis@abidjan.ci',
+        email: 'nouveau.maquis@bouake.ci',
         password: 'Password2026!',
         full_name: 'Koffi Laurent',
-        business_name: 'Maquis Cocody Midi',
-        vertical: 'mixte',
-        commune: 'Cocody',
-        landmark: 'Carrefour Saint-Jean',
+        business_name: 'Maquis Le Savane Bouaké',
+        vertical: 'repas',
+        commune: 'Bouaké',
+        landmark: 'Quartier Commerce',
         phone: '0709123456',
       },
     });
@@ -112,9 +114,10 @@ describe('Tout Près Abidjan — API & SaaS Mobile Money E2E', () => {
       token,
       body: {
         category: 'repas',
+        subcategory: 'maquis',
         title: 'Placali sauce gombo fraîche',
         price_xof: 1500,
-        commune: 'Cocody',
+        commune: 'Bouaké',
         stock_total: 1,
         pickup_until: '14h30',
         included: 'Crabe + poisson fumé',
@@ -147,8 +150,7 @@ describe('Tout Près Abidjan — API & SaaS Mobile Money E2E', () => {
       }),
     ]);
 
-    const statuses = [r1.status, r2.status].sort();
-    assert.deepEqual(statuses, [201, 409]);
+    assert.deepEqual([r1.status, r2.status].sort(), [201, 409]);
 
     const winner = r1.status === 201 ? r1.data : r2.data;
     assert.match(winner.reservation.pickup_code, /^TP-\d{4}$/);
@@ -173,59 +175,11 @@ describe('Tout Près Abidjan — API & SaaS Mobile Money E2E', () => {
     assert.equal(restoredMeal.is_available, true);
   });
 
-  it('gère la réservation atomique d’une pointure de chaussure et la restauration', async () => {
-    const login = await reqJson('/api/auth/login', {
-      method: 'POST',
-      body: { email: 'cocody@boutique.ci', password: 'Demo2026!' },
-    });
-    assert.equal(login.status, 200);
-    const token = login.data.token;
-
-    // Create shoe listing with strictly 1 pair in size 43
-    const shoeRes = await reqJson('/api/merchant/listings', {
-      method: 'POST',
-      token,
-      body: {
-        category: 'chaussures',
-        title: 'Derby Cuir Marron Test',
-        price_xof: 24000,
-        commune: 'Angré',
-        sizes: { '43': 1, '44': 2 },
-      },
-    });
-    assert.equal(shoeRes.status, 201);
-    const shoeId = shoeRes.data.listing.id;
-
-    // Two concurrent bookings for the last size 43 pair
-    const [b1, b2] = await Promise.all([
-      reqJson('/api/reservations', {
-        method: 'POST',
-        body: { listing_id: shoeId, customer_name: 'Marc', customer_phone: '0703334455', selected_size: '43', quantity: 1 },
-      }),
-      reqJson('/api/reservations', {
-        method: 'POST',
-        body: { listing_id: shoeId, customer_name: 'Paul', customer_phone: '0704445566', selected_size: '43', quantity: 1 },
-      }),
-    ]);
-    assert.deepEqual([b1.status, b2.status].sort(), [201, 409]);
-
-    // Cancel winner -> size 43 restored to 1
-    const winner = b1.status === 201 ? b1.data : b2.data;
-    await reqJson(`/api/merchant/reservations/${winner.reservation.id}`, {
-      method: 'PATCH',
-      token,
-      body: { status: 'canceled' },
-    });
-    const dash = await reqJson('/api/merchant/dashboard', { token });
-    const shoe = dash.data.listings.find((l) => l.id === shoeId);
-    assert.equal(shoe.sizes['43'], 1);
-  });
-
   it('exécute le cycle complet d’abonnement Mobile Money (checkout, webhook HMAC, idempotence, lien 1-clic)', async () => {
-    // Login as past_due merchant (Adjamé Style & Pointures)
+    // Login as past_due merchant (Grillades & Braise Yamoussoukro)
     const login = await reqJson('/api/auth/login', {
       method: 'POST',
-      body: { email: 'adjame@boutique.ci', password: 'Demo2026!' },
+      body: { email: 'yakro@maquis.ci', password: 'Demo2026!' },
     });
     assert.equal(login.status, 200);
     assert.equal(login.data.subscription.status, 'past_due');
@@ -234,7 +188,7 @@ describe('Tout Près Abidjan — API & SaaS Mobile Money E2E', () => {
     // Public 1-click renewal page (without auth header!)
     const renewalCtx = await reqJson(`/api/billing/renewal/${renewalToken}`);
     assert.equal(renewalCtx.status, 200);
-    assert.equal(renewalCtx.data.merchant.business_name, 'Adjamé Style & Pointures');
+    assert.equal(renewalCtx.data.merchant.business_name, 'Grillades & Braise Yamoussoukro');
 
     // Start Wave checkout via public renewal link
     const checkout = await reqJson(`/api/billing/renewal/${renewalToken}/checkout`, {
@@ -335,77 +289,5 @@ describe('Tout Près Abidjan — API & SaaS Mobile Money E2E', () => {
     assert.equal(approved.status, 200);
     assert.equal(approved.data.payment.status, 'paid');
     assert.equal(approved.data.subscription.status, 'active');
-  });
-
-  it('gère les parfums sans taille à Toumodi et l’habillement par taille S/M/L/XL', async () => {
-    const reg = await reqJson('/api/auth/register', {
-      method: 'POST',
-      body: {
-        email: 'amina.parfums@toumodi.ci',
-        password: 'Password2026!',
-        full_name: 'Amina Koné',
-        business_name: 'Amina Parfums & Mode Toumodi',
-        vertical: 'chaussures',
-        commune: 'Toumodi',
-        landmark: 'Près du grand marché',
-        phone: '0708998877',
-      },
-    });
-    assert.equal(reg.status, 201);
-    const token = reg.data.token;
-
-    // Publish perfume (no sizes, direct stock)
-    const perfume = await reqJson('/api/merchant/listings', {
-      method: 'POST',
-      token,
-      body: {
-        category: 'chaussures',
-        subcategory: 'parfums_beaute',
-        title: 'Eau de Parfum Oud 100ml',
-        price_xof: 8500,
-        commune: 'Toumodi',
-        stock_total: 2,
-        included: '100 ml longue tenue',
-      },
-    });
-    assert.equal(perfume.status, 201);
-    assert.equal(perfume.data.listing.subcategory, 'parfums_beaute');
-
-    // Filter by Toumodi + parfums_beaute
-    const found = await reqJson('/api/listings?category=chaussures&subcategory=parfums_beaute&commune=Toumodi');
-    assert.equal(found.status, 200);
-    assert.equal(found.data.listings.length, 1);
-
-    // Reserve perfume without size
-    const resPerfume = await reqJson('/api/reservations', {
-      method: 'POST',
-      body: {
-        listing_id: perfume.data.listing.id,
-        customer_name: 'Kouamé',
-        customer_phone: '0507112233',
-        quantity: 1,
-      },
-    });
-    assert.equal(resPerfume.status, 201);
-    assert.equal(resPerfume.data.remaining_stock, 1);
-
-    // Publish clothing with S/M/L sizes
-    const dress = await reqJson('/api/merchant/listings', {
-      method: 'POST',
-      token,
-      body: {
-        category: 'chaussures',
-        subcategory: 'habillement',
-        title: 'Robe Wax Moderne',
-        price_xof: 12000,
-        commune: 'Toumodi',
-        sizes: { S: 1, M: 2, L: 1 },
-      },
-    });
-    assert.equal(dress.status, 201);
-
-    const foundM = await reqJson('/api/listings?category=chaussures&subcategory=habillement&size=M');
-    assert.equal(foundM.status, 200);
-    assert.equal(foundM.data.listings.length, 1);
   });
 });

@@ -1,7 +1,7 @@
 {
   "name": "Tout Près Côte d'Ivoire",
   "short_name": "Tout Près",
-  "description": "Trouvez un restaurant, un maquis, des chaussures, vêtements ou parfums près de vous partout en Côte d'Ivoire selon votre budget.",
+  "description": "Trouvez un restaurant, un maquis ou un plat du jour disponible près de vous partout en Côte d'Ivoire selon votre budget en F CFA.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#FFFFFF",

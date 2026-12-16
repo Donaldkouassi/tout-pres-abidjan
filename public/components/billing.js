@@ -31,8 +31,8 @@ export async function renderBillingView(root, state) {
     <div class="container section-page">
       <div class="page-header">
         <div>
-          <h1>Abonnements Commerçants Mobile Money</h1>
-          <p>Tarifs transparents en F CFA. Paiement sécurisé par Wave, Orange Money, MTN MoMo et Moov Money - sans carte bancaire.</p>
+          <h1>Abonnements Restaurateurs Mobile Money</h1>
+          <p>Tarifs transparents en F CFA pour les maquis et restaurants. Paiement direct Wave, Orange Money, MTN MoMo et Moov Money - sans carte bancaire.</p>
         </div>
         <span class="badge badge-soft-green">
           ${
@@ -82,8 +82,8 @@ export async function renderBillingView(root, state) {
           : `
         <div class="banner banner-success">
           <div>
-            <strong>14 jours d’essai gratuit pour chaque maquis ou boutique en Côte d’Ivoire.</strong>
-            Créez votre espace commerçant pour publier vos offres, puis renouvelez en Mobile Money quand vous le souhaitez.
+            <strong>14 jours d’essai gratuit pour chaque maquis ou restaurant en Côte d’Ivoire.</strong>
+            Créez votre espace restaurateur pour publier vos plats du jour, puis renouvelez en Mobile Money quand vous le souhaitez.
           </div>
           <a href="#/marchand" class="btn btn-lagoon btn-sm">Créer / Ouvrir mon espace</a>
         </div>

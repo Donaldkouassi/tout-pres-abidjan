@@ -307,10 +307,401 @@ button, input, select, textarea {
   width: 100%;
 }
 
-/* --- EDITORIAL MARKETPLACE HEADER --- */
+/* --- WAHOU 3D CULINARY HERO STAGE --- */
 .main-content {
   min-height: calc(100vh - 150px);
   padding-bottom: 64px;
+}
+
+.hero-3d-stage {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(680px 380px at 78% 42%, rgba(184, 75, 10, 0.30), transparent 68%),
+    radial-gradient(520px 320px at 12% 15%, rgba(28, 128, 76, 0.22), transparent 65%),
+    linear-gradient(135deg, #091B10 0%, #0E2B19 52%, #132519 100%);
+  color: #FFFFFF;
+  padding: 36px 0 34px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.hero-3d-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 44px 44px;
+  pointer-events: none;
+}
+
+.hero-3d-grid {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1.08fr 1fr;
+  gap: 34px;
+  align-items: center;
+  margin-bottom: 28px;
+}
+
+.hero-kicker-dark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px;
+  border-radius: var(--radius-xs);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #9EE6BC;
+  margin-bottom: 14px;
+}
+
+.hero-3d-stage h1 {
+  margin: 0 0 12px;
+  font-size: clamp(27px, 3.6vw, 42px);
+  font-weight: 800;
+  line-height: 1.09;
+  letter-spacing: -0.03em;
+  color: #FFFFFF;
+}
+
+.hero-3d-stage h1 em {
+  font-style: normal;
+  color: #FF8E47;
+}
+
+.hero-sub-dark {
+  margin: 0 0 18px;
+  font-size: 15px;
+  color: rgba(255, 255, 255, 0.78);
+  max-width: 520px;
+}
+
+.craving-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.craving-chip {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.07);
+  color: #FFFFFF;
+  padding: 6px 12px;
+  border-radius: var(--radius-xs);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+}
+
+.craving-chip:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+
+.hero-metrics-dark {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.hero-metric strong {
+  display: block;
+  font-size: 20px;
+  font-weight: 800;
+  color: #FFFFFF;
+  line-height: 1.15;
+}
+
+.hero-metric span {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+/* 3D Interactive Dish Carousel Stage */
+.showcase-3d-wrap {
+  position: relative;
+  perspective: 1250px;
+  height: 315px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+.showcase-3d-glow {
+  position: absolute;
+  width: 280px;
+  height: 280px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(244, 100, 22, 0.36) 0%, rgba(14, 52, 29, 0) 70%);
+  filter: blur(20px);
+  pointer-events: none;
+  animation: pulseGlow 5s ease-in-out infinite;
+}
+
+@keyframes pulseGlow {
+  0%, 100% { transform: scale(1); opacity: 0.85; }
+  50% { transform: scale(1.14); opacity: 1; }
+}
+
+.showcase-3d-track {
+  position: relative;
+  width: 100%;
+  height: 270px;
+  transform-style: preserve-3d;
+}
+
+.dish-3d-card {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 300px;
+  height: 262px;
+  margin-left: -150px;
+  border-radius: var(--radius-lg);
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease, filter 0.45s ease;
+  cursor: pointer;
+  background: #142B1D;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 26px 50px rgba(0, 0, 0, 0.48);
+}
+
+.dish-3d-card.pos-center {
+  z-index: 5;
+  opacity: 1;
+  transform: translate3d(0, 0, 56px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+}
+
+.dish-3d-card.pos-center.tilting {
+  transition: transform 0.08s linear;
+}
+
+.dish-3d-card.pos-left {
+  z-index: 3;
+  opacity: 0.72;
+  filter: brightness(0.75);
+  transform: translate3d(-54%, 14px, -95px) rotateY(24deg) scale(0.84);
+}
+
+.dish-3d-card.pos-right {
+  z-index: 3;
+  opacity: 0.72;
+  filter: brightness(0.75);
+  transform: translate3d(54%, 14px, -95px) rotateY(-24deg) scale(0.84);
+}
+
+.dish-3d-card.pos-hidden {
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(0, 20px, -180px) scale(0.7);
+}
+
+.dish-3d-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.dish-3d-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.dish-3d-glare {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 25%), rgba(255, 255, 255, 0.24), transparent 56%);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+
+.dish-3d-card.pos-center:hover .dish-3d-glare {
+  opacity: 1;
+}
+
+.dish-3d-shade {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 55%;
+  background: linear-gradient(transparent, rgba(7, 18, 11, 0.92));
+  pointer-events: none;
+}
+
+/* True 3D elevated floating tags */
+.dish-3d-price-float {
+  position: absolute;
+  top: 12px;
+  right: -10px;
+  padding: 7px 12px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  border-radius: var(--radius-xs);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.35);
+  transform: translateZ(42px);
+  pointer-events: none;
+}
+
+.dish-3d-badge-float {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  background: rgba(9, 27, 16, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #E7F5F0;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: var(--radius-xs);
+  transform: translateZ(28px);
+  pointer-events: none;
+}
+
+.dish-3d-info-float {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 12px;
+  color: #fff;
+  transform: translateZ(34px);
+  pointer-events: none;
+}
+
+.dish-3d-info-float strong {
+  display: block;
+  font-size: 15px;
+  line-height: 1.2;
+  margin-bottom: 3px;
+}
+
+.dish-3d-info-float small {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.showcase-3d-controls {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 10;
+}
+
+.s3d-arrow {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-xs);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  transition: background 0.14s ease;
+}
+
+.s3d-arrow:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.s3d-dots {
+  display: flex;
+  gap: 5px;
+}
+
+.s3d-dot {
+  width: 16px;
+  height: 4px;
+  border: none;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.26);
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.2s ease;
+}
+
+.s3d-dot.active {
+  width: 28px;
+  background: #FF8E47;
+}
+
+/* Search Bar sitting crisply on dark stage */
+.hero-3d-stage .search-bar-shell {
+  position: relative;
+  z-index: 4;
+  color: var(--ink);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.32);
+}
+
+/* Interactive 3D Card Tilt in Menu Grid */
+@keyframes cardReveal {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.card-tilt {
+  transform-style: preserve-3d;
+  animation: cardReveal 0.35s ease both;
+  will-change: transform;
+}
+
+.card-tilt .card-glare {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at var(--mx, 50%) var(--my, 20%), rgba(255, 255, 255, 0.22), transparent 55%);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+
+.card-tilt:hover .card-glare {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dish-3d-card,
+  .card-tilt,
+  .showcase-3d-glow {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
 }
 
 .market-header {
@@ -1399,9 +1790,18 @@ th {
 
 /* Responsive */
 @media (max-width: 960px) {
+  .hero-3d-grid,
   .market-header-grid {
     grid-template-columns: 1fr;
-    gap: 18px;
+    gap: 22px;
+  }
+  .showcase-3d-wrap {
+    height: 295px;
+  }
+  .dish-3d-card {
+    width: 260px;
+    height: 235px;
+    margin-left: -130px;
   }
   .search-row {
     grid-template-columns: 1fr 1fr;

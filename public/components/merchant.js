@@ -195,27 +195,15 @@ function renderMerchantListingsTab(container, listings, reload) {
                     ? 'Restaurant'
                     : l.subcategory === 'garba_grillades'
                     ? 'Garba & Grillades'
-                    : l.subcategory === 'maquis'
-                    ? 'Maquis'
-                    : l.subcategory === 'habillement'
-                    ? 'Habillement'
-                    : l.subcategory === 'parfums_beaute'
-                    ? 'Parfums & Beauté'
-                    : l.subcategory === 'sacs_accessoires'
-                    ? 'Sacs & Accessoires'
-                    : l.category === 'repas'
-                    ? 'Maquis / Repas'
-                    : 'Chaussures'
+                    : l.subcategory === 'fastfood_jus'
+                    ? 'Fast-Food & Jus'
+                    : 'Maquis'
                 }</td>
                 <td><strong>${formatXof(l.price_xof)}</strong></td>
                 <td>
                   ${
-                    (l.available_sizes || []).length > 0
-                      ? `<div class="sizes-list">${l.available_sizes
-                          .map((s) => `<span class="size-pill">${escapeHtml(s.size)} (${s.qty})</span>`)
-                          .join('')}</div>`
-                      : l.stock_total > 0
-                      ? `<strong>${l.stock_total}</strong> ${l.category === 'repas' ? 'portion(s)' : 'en stock'}`
+                    l.stock_total > 0
+                      ? `<strong>${l.stock_total}</strong> portion(s)`
                       : '<span class="badge badge-soft-red">Épuisé</span>'
                   }
                 </td>
@@ -352,117 +340,69 @@ function renderMerchantReservationsTab(container, reservations, reload) {
 }
 
 function openCreateListingModal(merchant, meta, onCreated) {
-  const defaultType = merchant.vertical === 'chaussures' ? 'chaussures' : 'maquis';
-
   openModal(
-    'Publier une nouvelle offre',
+    'Publier un plat au menu',
     `
     <form id="create-listing-form" class="form-grid">
       <div class="field">
-        <label for="nl-type">Type d’activité / Produit</label>
+        <label for="nl-type">Type d’établissement / Plat</label>
         <select id="nl-type" class="select">
-          <optgroup label="Restaurants & Maquis">
-            <option value="maquis" ${defaultType === 'maquis' ? 'selected' : ''}>Maquis (plat du jour, foutou, sauce...)</option>
-            <option value="restaurant">Restaurant (menu, plats sur place / à emporter)</option>
-            <option value="garba_grillades">Garba & Grillades (attiéké, poisson braisé...)</option>
-          </optgroup>
-          <optgroup label="Mode, Chaussures & Parfums">
-            <option value="chaussures" ${defaultType === 'chaussures' ? 'selected' : ''}>Chaussures (par pointure)</option>
-            <option value="habillement">Habillement / Vêtements (tailles S-XXL)</option>
-            <option value="parfums_beaute">Parfums & Beauté</option>
-            <option value="sacs_accessoires">Sacs & Accessoires</option>
-          </optgroup>
+          <option value="maquis" selected>Maquis (foutou, placali, sauces, plats locaux)</option>
+          <option value="restaurant">Restaurant (menu du jour, cuisine africaine & internationale)</option>
+          <option value="garba_grillades">Garba & Grillades (attiéké, poisson/poulet braisé, choukouya)</option>
+          <option value="fastfood_jus">Fast-Food & Jus (chawarma, burgers, pizzas, bissap)</option>
         </select>
       </div>
 
       <div class="field">
         <label for="nl-commune">Ville / Commune (CI)</label>
-        <input id="nl-commune" class="input" list="ci-locations-list" value="${escapeHtml(merchant.commune || 'Deux-Plateaux')}" placeholder="Ex. Toumodi, Yamoussoukro, Cocody…" required />
+        <input id="nl-commune" class="input" list="ci-locations-list" value="${escapeHtml(merchant.commune || 'Deux-Plateaux')}" placeholder="Ex. Toumodi, Yamoussoukro, Cocody..." required />
         <datalist id="ci-locations-list">
           ${(meta?.communes || []).map((c) => `<option value="${escapeHtml(c)}"></option>`).join('')}
         </datalist>
       </div>
 
       <div class="field form-full">
-        <label for="nl-title">Titre de l’offre</label>
-        <input id="nl-title" class="input" type="text" placeholder="Ex. Foutou sauce graine, Eau de parfum 100ml, Robe chic..." required />
+        <label for="nl-title">Nom du plat</label>
+        <input id="nl-title" class="input" type="text" placeholder="Ex. Foutou banane sauce graine + poisson thon" required />
       </div>
 
       <div class="field">
-        <label for="nl-price">Prix (F CFA)</label>
-        <input id="nl-price" class="input" type="number" min="200" step="100" value="${defaultType === 'maquis' ? '2000' : '15000'}" required />
+        <label for="nl-price">Prix de l’assiette (F CFA)</label>
+        <input id="nl-price" class="input" type="number" min="200" step="100" value="2000" required />
       </div>
 
       <div class="field">
-        <label for="nl-pickup">Disponible / Retrait jusqu’à</label>
-        <input id="nl-pickup" class="input" type="text" value="${defaultType === 'maquis' ? '15h00' : '19h00'}" required />
+        <label for="nl-pickup">Servi jusqu’à</label>
+        <input id="nl-pickup" class="input" type="text" value="15h30" required />
       </div>
 
-      <div class="field form-full" id="nl-simple-stock-fields">
-        <div class="form-grid">
-          <div class="field">
-            <label for="nl-stock" id="nl-stock-label">Nombre de portions / quantité en stock</label>
-            <input id="nl-stock" class="input" type="number" min="1" value="10" />
-          </div>
-          <div class="field">
-            <label for="nl-included" id="nl-included-label">Détail inclus (accompagnement, volume 100ml, marque...)</label>
-            <input id="nl-included" class="input" type="text" placeholder="Ex. Poisson + piment, ou 100 ml longue tenue" />
-          </div>
-        </div>
+      <div class="field">
+        <label for="nl-stock">Nombre de portions disponibles</label>
+        <input id="nl-stock" class="input" type="number" min="1" value="15" required />
       </div>
 
-      <div class="field form-full hidden" id="nl-sizes-fields">
-        <label id="nl-sizes-label">Pointures ou tailles disponibles (format taille:quantité)</label>
-        <input id="nl-sizes" class="input" type="text" value="40:2, 41:2, 42:3, 43:1, 44:2" />
-        <small id="nl-sizes-hint" style="color:var(--text-muted); font-size:12px;">Chaussures : 40:2, 41:3, 42:1 - Vêtements : S:2, M:3, L:2, XL:1</small>
+      <div class="field">
+        <label for="nl-included">Inclus dans le plat</label>
+        <input id="nl-included" class="input" type="text" placeholder="Ex. Poisson + alloco + piment maison" />
       </div>
 
       <div class="field form-full">
         <label for="nl-desc">Description & repère</label>
-        <textarea id="nl-desc" class="textarea" rows="2" placeholder="Décrivez votre plat ou article + précision sur le lieu de retrait ou livraison…"></textarea>
+        <textarea id="nl-desc" class="textarea" rows="2" placeholder="Décrivez votre plat + précision pour trouver facilement votre maquis ou restaurant..."></textarea>
       </div>
 
       <div class="field form-full">
-        <label for="nl-photo">Photo (depuis votre téléphone ou ordinateur - optionnel)</label>
+        <label for="nl-photo">Photo du plat (depuis votre téléphone ou ordinateur)</label>
         <input id="nl-photo" class="input" type="file" accept="image/jpeg,image/png,image/webp" />
       </div>
 
       <div class="form-full">
-        <button type="submit" class="btn btn-primary btn-lg btn-block" id="btn-submit-listing">Publier maintenant</button>
+        <button type="submit" class="btn btn-accent btn-lg btn-block" id="btn-submit-listing">Publier ce plat maintenant</button>
       </div>
     </form>
   `
   );
-
-  const typeSel = document.querySelector('#nl-type');
-  const simpleStockFields = document.querySelector('#nl-simple-stock-fields');
-  const sizesFields = document.querySelector('#nl-sizes-fields');
-  const sizesInput = document.querySelector('#nl-sizes');
-  const stockLabel = document.querySelector('#nl-stock-label');
-  const includedLabel = document.querySelector('#nl-included-label');
-
-  const syncType = () => {
-    const val = typeSel.value;
-    const isFood = ['maquis', 'restaurant', 'garba_grillades'].includes(val);
-    const usesSizes = val === 'chaussures' || val === 'habillement';
-
-    simpleStockFields.classList.toggle('hidden', usesSizes);
-    sizesFields.classList.toggle('hidden', !usesSizes);
-
-    if (val === 'chaussures') {
-      if (!/^\d/.test(sizesInput.value.trim())) sizesInput.value = '40:2, 41:2, 42:3, 43:1, 44:2';
-    } else if (val === 'habillement') {
-      if (/^\d/.test(sizesInput.value.trim())) sizesInput.value = 'S:2, M:3, L:2, XL:1';
-    } else if (isFood) {
-      stockLabel.textContent = 'Nombre de portions disponibles';
-      includedLabel.textContent = 'Ce qui est inclus (poisson, alloco, boisson...)';
-    } else {
-      stockLabel.textContent = 'Quantité disponible en stock';
-      includedLabel.textContent = 'Détail (ex. 100 ml, parfum original, livraison possible)';
-    }
-  };
-  typeSel.addEventListener('change', syncType);
-  syncType();
 
   let imageDataUrl = '';
   document.querySelector('#nl-photo').addEventListener('change', (e) => {
@@ -479,44 +419,30 @@ function openCreateListingModal(merchant, meta, onCreated) {
     e.preventDefault();
     const btn = document.querySelector('#btn-submit-listing');
     btn.disabled = true;
-    btn.textContent = 'Publication en cours…';
+    btn.textContent = 'Publication en cours...';
 
     try {
-      const subcat = typeSel.value;
-      const isFood = ['maquis', 'restaurant', 'garba_grillades'].includes(subcat);
-      const usesSizes = subcat === 'chaussures' || subcat === 'habillement';
       const body = {
-        category: isFood ? 'repas' : 'chaussures',
-        subcategory: subcat,
+        category: 'repas',
+        subcategory: document.querySelector('#nl-type').value,
         commune: document.querySelector('#nl-commune').value,
         title: document.querySelector('#nl-title').value,
         price_xof: Number(document.querySelector('#nl-price').value),
         pickup_until: document.querySelector('#nl-pickup').value,
+        stock_total: Number(document.querySelector('#nl-stock').value),
+        included: document.querySelector('#nl-included').value,
         description: document.querySelector('#nl-desc').value,
         image_data_url: imageDataUrl || undefined,
       };
 
-      if (usesSizes) {
-        const sizes = {};
-        const raw = document.querySelector('#nl-sizes').value;
-        for (const pair of raw.split(',')) {
-          const [sz, qty] = pair.split(':').map((s) => s.trim());
-          if (sz && Number(qty) > 0) sizes[sz] = Number(qty);
-        }
-        body.sizes = sizes;
-      } else {
-        body.stock_total = Number(document.querySelector('#nl-stock').value);
-        body.included = document.querySelector('#nl-included').value;
-      }
-
       await api('/api/merchant/listings', { method: 'POST', body });
-      showToast('Offre publiée et visible sur Tout Près Côte d’Ivoire !', 'success');
+      showToast('Plat publié et visible sur Tout Près Côte d’Ivoire !', 'success');
       closeModal();
       onCreated();
     } catch (err) {
       showToast(err.message, 'error');
       btn.disabled = false;
-      btn.textContent = 'Publier maintenant';
+      btn.textContent = 'Publier ce plat maintenant';
     }
   });
 }
@@ -528,8 +454,8 @@ function renderMerchantAuthView(root, state) {
     <div class="container section-page">
       <div class="page-header">
         <div>
-          <h1>Espace Commerçants - Côte d’Ivoire</h1>
-          <p>Restaurants, maquis, vendeurs de chaussures, habillement, parfums ou accessoires partout en Côte d’Ivoire : publiez vos articles en stock et recevez des réservations. 14 jours gratuits.</p>
+          <h1>Espace Restaurateurs & Maquis - Côte d’Ivoire</h1>
+          <p>Maquis, restaurants, garbadromes, braiseurs et fast-foods partout en Côte d’Ivoire : publiez vos plats du jour, recevez des réservations et attirez les clients de votre ville et les voyageurs. 14 jours gratuits.</p>
         </div>
       </div>
 
@@ -550,30 +476,28 @@ function renderMerchantAuthView(root, state) {
 
           <div style="margin-top:20px; padding-top:16px; border-top:1px solid var(--border); font-size:13.5px; color:var(--text-muted);">
             <strong>Besoin d’aide pour démarrer ?</strong>
-            <p style="margin:6px 0 10px;">Notre équipe vous accompagne gratuitement sur WhatsApp partout en Côte d’Ivoire pour publier vos premiers plats ou chaussures en 2 minutes.</p>
-            <a href="https://wa.me/2250778639867?text=${encodeURIComponent('Bonjour Tout Près Côte d’Ivoire 👋 Je souhaite inscrire mon maquis / ma boutique sur la plateforme.')}" target="_blank" rel="noopener" class="btn btn-whatsapp btn-sm">
+            <p style="margin:6px 0 10px;">Notre équipe vous accompagne gratuitement sur WhatsApp partout en Côte d’Ivoire pour publier votre menu du jour en 2 minutes.</p>
+            <a href="https://wa.me/2250778639867?text=${encodeURIComponent('Bonjour Tout Près Côte d’Ivoire ! Je souhaite inscrire mon maquis / restaurant sur la plateforme.')}" target="_blank" rel="noopener" class="btn btn-whatsapp btn-sm">
               Écrire sur WhatsApp (07 78 63 98 67)
             </a>
           </div>
         </div>
 
         <div class="panel">
-          <h2>Inscrire mon maquis ou ma boutique (14j gratuits)</h2>
+          <h2>Inscrire mon maquis ou restaurant (14j gratuits)</h2>
           <form id="register-form" class="form-grid">
             <div class="field form-full">
-              <label for="reg-biz">Nom du maquis ou de la boutique</label>
-              <input id="reg-biz" class="input" type="text" placeholder="Ex. Maquis Le Baobab Toumodi ou Cocody Sneakers" required />
+              <label for="reg-biz">Nom du maquis ou restaurant</label>
+              <input id="reg-biz" class="input" type="text" placeholder="Ex. Maquis Le Baobab Toumodi ou Chez Tantie Awa" required />
             </div>
             <div class="field">
               <label for="reg-name">Nom du gérant</label>
               <input id="reg-name" class="input" type="text" placeholder="Ex. Konan Yves" required />
             </div>
             <div class="field">
-              <label for="reg-vertical">Activité principale</label>
+              <label for="reg-vertical">Type d’établissement</label>
               <select id="reg-vertical" class="select">
-                <option value="repas">Restaurant / Maquis / Grillades</option>
-                <option value="chaussures">Mode, Chaussures, Parfums & Boutique</option>
-                <option value="mixte">Les deux</option>
+                <option value="repas">Maquis / Restaurant / Garba & Grillades</option>
               </select>
             </div>
             <div class="field">
