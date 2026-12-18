@@ -1,0 +1,25 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "outputDirectory": "public",
+  "regions": ["cdg1"],
+  "rewrites": [
+    { "source": "/health", "destination": "/api/index?__path=/health" },
+    { "source": "/api/:path*", "destination": "/api/index?__path=/api/:path*" }
+  ],
+  "headers": [
+    {
+      "source": "/(.*\\.(html|js|css|json))",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "SAMEORIGIN" }
+      ]
+    }
+  ]
+}

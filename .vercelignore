@@ -1,0 +1,15 @@
+.git
+.env
+.vercel
+node_modules
+tests
+marketing-visuels
+ToutPres-CI-Pack-Marketing
+ToutPres-CI-Pack-Marketing-Claude.zip
+*.zip
+*.mp4
+data/*.db
+data/*.db-wal
+data/*.db-shm
+Dockerfile
+render.yaml

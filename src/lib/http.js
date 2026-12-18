@@ -33,6 +33,30 @@ export async function readRawBody(req, maxBytes = 6 * 1024 * 1024) {
 }
 
 export async function readJsonBody(req, maxBytes = 6 * 1024 * 1024) {
+  if (req.body !== undefined) {
+    if (typeof req.body === 'string') {
+      const raw = req.body;
+      if (!raw.trim()) return { raw: '', data: {} };
+      try {
+        return { raw, data: JSON.parse(raw) };
+      } catch {
+        throw new HttpError(400, 'Corps JSON invalide.');
+      }
+    }
+    if (Buffer.isBuffer(req.body)) {
+      const raw = req.body.toString('utf8');
+      if (!raw.trim()) return { raw: '', data: {} };
+      try {
+        return { raw, data: JSON.parse(raw) };
+      } catch {
+        throw new HttpError(400, 'Corps JSON invalide.');
+      }
+    }
+    if (typeof req.body === 'object' && req.body !== null) {
+      const raw = typeof req.rawBody === 'string' ? req.rawBody : JSON.stringify(req.body);
+      return { raw, data: req.body };
+    }
+  }
   const raw = await readRawBody(req, maxBytes);
   if (!raw.trim()) return { raw: '', data: {} };
   try {

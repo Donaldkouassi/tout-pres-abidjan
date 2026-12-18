@@ -1,7 +1,11 @@
 .env
 .DS_Store
+.vercel/
 node_modules/
 data/*.db
 data/*.db-wal
 data/*.db-shm
 data/uploads/img-*
+marketing-visuels/
+ToutPres-CI-Pack-Marketing/
+*.zip
